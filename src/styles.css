@@ -24,7 +24,7 @@
   color: var(--rw-ink); text-decoration: none; cursor: pointer;
 }
 .rw-button {
-  min-block-size: 44px; padding: .5rem 1rem; display: inline-flex; align-items: center;
+  min-block-size: var(--rw-control-height, 44px); padding: var(--rw-button-padding, .5rem 1rem); display: inline-flex; align-items: center;
   justify-content: center; gap: .45em; color: var(--rw-ink); font: inherit; font-weight: 750;
   cursor: pointer;
 }
@@ -70,7 +70,7 @@
 }
 .rw-button:disabled { cursor: not-allowed; opacity: .63; box-shadow: none; }
 .rw-busy { display: inline-grid; place-items: center; }
-.rw-pressable:focus-visible, .rw-button:focus-visible, .rw-input:focus-visible, .rw-check:focus-visible + .rw-check-box,
+.rw-upload summary:focus-visible, .rw-pressable:focus-visible, .rw-button:focus-visible, .rw-input:focus-visible, .rw-check:focus-visible + .rw-check-box,
 .rw-switch-input:focus-visible + .rw-switch-track {
   outline: 2px solid var(--rw-focus); outline-offset: 2px;
 }
@@ -94,6 +94,7 @@
 .rw-form-field .rw-label { font-size: .875rem; }
 .rw-form-field .rw-input { scroll-margin-block: 2rem; }
 .rw-form-field :is(.rw-help, .rw-error) { font-size: .75rem; line-height: 1.4; overflow-wrap: anywhere; }
+.rw-form-field[data-rw-density="comfortable"] .rw-input { min-block-size: 44px; padding-block: .55rem; }
 .rw-form-field[data-rw-density="compact"] .rw-input { min-block-size: 32px; padding-block: .25rem; }
 .rw-form-field .rw-input:focus { border-color: var(--rw-ink); outline: 1.5px solid var(--rw-ink); outline-offset: -1px; }
 .rw-form-field .rw-input[aria-invalid="true"] { outline: 1.5px solid var(--rw-danger); outline-offset: -1px; }
@@ -113,8 +114,8 @@
 }
 @keyframes rw-form-submit { to { transform: rotate(360deg); } }
 .rw-input {
-  inline-size: 100%; min-block-size: 44px; border: var(--rw-border) solid var(--rw-frame);
-  border-radius: var(--rw-radius); padding: .55rem .7rem; font: inherit; background: var(--rw-recessed);
+  inline-size: 100%; min-block-size: var(--rw-control-height, 44px); border: var(--rw-border) solid var(--rw-frame);
+  border-radius: var(--rw-radius); padding: var(--rw-control-padding, .55rem) .7rem; font: inherit; background: var(--rw-recessed);
   box-shadow: var(--rw-well-shadow);
 }
 .rw-input::placeholder { color: var(--rw-muted); opacity: 1; }
@@ -159,7 +160,8 @@
   [data-rw-wildness="wild"] .rw-slider:active:not(:disabled)::-webkit-slider-thumb { translate: 0 2px; transition-duration: 55ms; }
   [data-rw-wildness="wild"] .rw-slider:active:not(:disabled)::-moz-range-thumb { translate: 0 2px; transition-duration: 55ms; }
 }
-.rw-card { padding: clamp(.9rem, 3vw, 1.5rem); min-inline-size: 0; }
+.rw-card[data-density="normal"], .rw-card[data-density="comfortable"] { padding: clamp(.9rem, 3vw, 1.5rem); }
+.rw-card { padding: var(--rw-card-padding, clamp(.9rem, 3vw, 1.5rem)); min-inline-size: 0; }
 .rw-badge {
   display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .52rem;
   border: 1px solid var(--rw-badge-edge, currentColor); border-radius: 0;
@@ -176,7 +178,7 @@
 .rw-badge[data-tone="warning"] { --rw-badge-tone: var(--rw-warning); }
 .rw-choice {
   display: inline-flex; align-items: center; gap: .55rem; position: relative;
-  min-block-size: 44px; inline-size: fit-content; cursor: pointer;
+  min-block-size: var(--rw-control-height, 44px); inline-size: fit-content; cursor: pointer;
 }
 .rw-choice:has(input:disabled) { cursor: not-allowed; opacity: .63; }
 .rw-check-box {
@@ -256,7 +258,7 @@
 }
 .rw-segment { display: flex; position: relative; flex: 1 1 auto; cursor: pointer; }
 .rw-segment span {
-  display: grid; place-items: center; flex: 1; min-block-size: 44px; padding-inline: .7rem;
+  display: grid; place-items: center; flex: 1; min-block-size: var(--rw-control-height, 44px); padding-inline: .7rem;
   position: relative; isolation: isolate; color: var(--rw-muted);
   font-weight: 650; text-align: center; border-radius: var(--rw-radius);
 }
@@ -2151,7 +2153,7 @@ button.rw-stat-card:enabled:hover { background: var(--rw-surface); border-color:
 .rw-static-table thead, .rw-static-table tfoot { background: var(--rw-recessed); }
 .rw-static-table tbody tr + tr { border-block-start: 1px solid var(--rw-grid); }
 .rw-static-table td { font-variant-numeric: tabular-nums; }
-.rw-static-table-frame:focus-visible, .rw-code-block pre:focus-visible { outline: 2px solid var(--rw-accent); outline-offset: 2px; }
+.rw-static-table-frame:focus-visible, .rw-code-block pre:focus-visible { outline: 2px solid var(--rw-focus); outline-offset: 2px; }
 .rw-static-table-frame:has(> .rw-static-table) .rw-static-table { min-inline-size: max-content; }
 
 
@@ -2159,7 +2161,7 @@ button.rw-stat-card:enabled:hover { background: var(--rw-surface); border-color:
 .rw-button[data-variant="ghost"], .rw-button[data-variant="link"] { border-color: transparent; background: transparent; box-shadow: none; }
 .rw-button[data-variant="link"] { text-decoration: underline; text-underline-offset: .18em; }
 .rw-button[data-size="xs"] { min-block-size: 28px; font-size: .8125rem; padding: .15rem .45rem; }
-.rw-button:is([data-size="icon-sm"], [data-size="icon"], [data-size="icon-lg"]) { padding: 0; min-inline-size: 44px; }
+.rw-button:is([data-size="icon-sm"], [data-size="icon"], [data-size="icon-lg"]) { padding: 0; min-inline-size: var(--rw-control-height, 44px); }
 .rw-button[data-size="icon-sm"] { min-inline-size: 32px; min-block-size: 32px; }
 .rw-button[data-size="icon-lg"] { min-inline-size: 51px; min-block-size: 51px; }
 .rw-button[aria-disabled="true"] { opacity: .63; cursor: not-allowed; box-shadow: none; }
@@ -2257,7 +2259,7 @@ button.rw-stat-card:enabled:hover { background: var(--rw-surface); border-color:
 .rw-tool-row > strong { flex:1; }
 .rw-filter-builder { display:grid; gap:.5rem; min-width:0; }
 
-.rw-upload { display:grid; gap:.65rem; min-width:0; padding:.85rem; border:1px dashed var(--rw-outline); font-size:.875rem; }
+.rw-upload { display:grid; gap:var(--rw-stack-gap); min-width:0; padding:.85rem; border:var(--rw-border) dashed var(--rw-outline); border-radius:var(--rw-radius); font-size:.875rem; }
 .rw-upload[data-over] { outline:2px solid var(--rw-accent); }
 .rw-upload summary { cursor:pointer; }
 .rw-upload img { max-width:100%; max-height:14rem; }

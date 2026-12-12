@@ -58,6 +58,7 @@ test('parameters update the demo, code, and clipboard', async ({ page, context }
 
 test('all component references and the old scene route stay available', async ({ page }, testInfo) => {
   await page.goto('/');
+  await expect(page.getByRole('heading', { name: '组件目录', exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('docs-overview.png'), fullPage: true });
   const urls = await page.locator('section[aria-labelledby=catalog-heading] .docs-tiles a').evaluateAll(links => links.map(link => (link as HTMLAnchorElement).href));
   expect(urls.length).toBeGreaterThanOrEqual(20);
@@ -164,20 +165,34 @@ test('documentation actions share ceramic depth and do not move with reduced mot
   await expect(key).toHaveCSS('box-shadow', /0px 6px 0px/);
   await page.mouse.down();
   await expect(key).toHaveCSS('transform', 'matrix(0.972, 0, 0, 0.972, 0, 4)');
-  await page.mouse.up();
-  const rebound = await key.evaluate(node => {
-    const transition = node.getAnimations().find(animation => animation instanceof CSSTransition && animation.transitionProperty === 'transform');
-    if (!transition) throw new Error('The shared key did not rebound.');
-    transition.pause();
-    transition.currentTime = 90;
-    const y = new DOMMatrixReadOnly(getComputedStyle(node).transform).m42;
-    transition.finish();
-    return y;
+  // Capture the release before a slow round trip can outlast the CSS transition.
+  const release = await key.evaluateHandle(node => {
+    const sample = { y: Number.NaN };
+    node.ownerDocument.addEventListener('click', () => {
+      const transition = node.getAnimations().find(animation => animation instanceof CSSTransition && animation.transitionProperty === 'transform');
+      if (!transition) return;
+      transition.pause();
+      transition.currentTime = 90;
+      sample.y = new DOMMatrixReadOnly(getComputedStyle(node).transform).m42;
+      transition.finish();
+    }, { once: true });
+    return sample;
   });
-  expect(rebound).toBeLessThan(-1.5);
+  await page.mouse.up();
+  expect(await release.evaluate(sample => sample.y)).toBeLessThan(-1.5);
+  await release.dispose();
   await expect(page.getByText('已试按 1 次')).toBeVisible();
+  // Inspect the animation in the same click dispatch, after React has handled the key.
+  const press = await key.evaluateHandle(node => {
+    const observation = { animated: false };
+    node.ownerDocument.addEventListener('click', event => {
+      observation.animated = event.detail === 0 && node.getAnimations().some(animation => animation.id === 'rw-keyboard-press');
+    }, { once: true });
+    return observation;
+  });
   await key.press('Enter');
-  expect(await key.evaluate(node => node.getAnimations().some(animation => animation.id === 'rw-keyboard-press'))).toBe(true);
+  expect(await press.evaluate(result => result.animated)).toBe(true);
+  await press.dispose();
   await expect(page.getByText('已试按 2 次')).toBeVisible();
   await tile.focus();
   await page.keyboard.press('Shift+Tab');

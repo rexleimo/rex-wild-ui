@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from './locale.js';
 
 import { forwardRef, useRef, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { Button } from './button.js';
@@ -34,6 +35,9 @@ const defaultLabels: FilterBarLabels = {
 export const FilterBar = forwardRef<HTMLDivElement, FilterBarProps>(function FilterBar({
   children, actions, filters = [], onClear, labels, className, ...props
 }, ref) {
+  if (useLocale() === 'zh-CN') labels = {
+    clear: '清除全部筛选', active: '已应用的筛选', remove: (label, value) => '移除' + label + ' ' + value, ...labels,
+  };
   const fields = useRef<HTMLDivElement>(null);
   const removeLabel = labels?.remove ?? defaultLabels.remove;
 

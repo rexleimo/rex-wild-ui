@@ -1,5 +1,10 @@
 /* Public theme contract: semantic colors, then density-independent physical tokens. */
 [data-rw-theme] {
+  --rw-control-height: 44px;
+  --rw-control-padding: .55rem;
+  --rw-button-padding: .5rem 1rem;
+  --rw-card-padding: clamp(.9rem, 3vw, 1.5rem);
+  --rw-stack-gap: .75rem;
   color-scheme: light;
   --rw-canvas: #f3efe6;
   --rw-paper: #faf7f0;
@@ -34,6 +39,13 @@
   /* Samples from the reference's damped spring at k=340, c=15. */
   --rw-spring-curve: linear(0, .183 3.57%, .452 7.14%, .728 10.71%, .958 14.29%, 1.115 17.86%, 1.214 25%,
     1.186 28.57%, 1.075 35.71%, 1.023 39.29%, .963 46.43%, .955 50%, .992 64.29%, 1.009 75%, 1 100%);
+}
+[data-rw-theme][data-rw-density="compact"] {
+  --rw-control-height: 36px;
+  --rw-control-padding: .25rem;
+  --rw-button-padding: .25rem .75rem;
+  --rw-card-padding: .75rem;
+  --rw-stack-gap: .5rem;
 }
 [data-rw-theme="dark"] {
   color-scheme: dark;

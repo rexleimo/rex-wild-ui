@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from './locale.js';
 
 import { createContext, forwardRef, useContext, useEffect, useId, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { Field, type FieldControlProps } from './field.js';
@@ -49,8 +50,10 @@ export function FormSection({ title, children, className, ...props }: FormSectio
 }
 
 const FormRoot = forwardRef<HTMLFormElement, FormProps>(function Form({
-  validate, onSubmit, onSubmittingChange, requiredMessage = 'Required', actions, className, children, ...props
+  validate, onSubmit, onSubmittingChange, requiredMessage, actions, className, children, ...props
 }, ref) {
+  const zh = useLocale() === 'zh-CN';
+  requiredMessage ??= zh ? '此项不能为空' : 'Required';
   const [errors, setErrors] = useState<FormErrors>({});
   const [failure, setFailure] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -124,7 +127,7 @@ const FormRoot = forwardRef<HTMLFormElement, FormProps>(function Form({
         if (result) showErrors(form, result);
       } catch (error) {
         focusTarget.current = submitter;
-        setFailure(error instanceof Error && error.message ? error.message : 'Submission failed.');
+        setFailure(error instanceof Error && error.message ? error.message : zh ? '提交失败，请重试。' : 'Submission failed.');
       } finally {
         locked.current = false;
         setSubmitting(false);

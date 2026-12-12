@@ -48,6 +48,8 @@ const fixtures = [
   requests: 12400 + (index * 8191) % 89000,
 }));
 export type Model = (typeof fixtures)[number] & ModelSettings & LimitState & { updated: string };
+const modelId = (row: Model) => row.id;
+const canSelectModel = (row: Model) => row.online;
 function createModels(large: boolean): Model[] {
   const now = Date.now();
   const samples = fixtures.map((row, i) => ({
@@ -118,6 +120,7 @@ export function ModelAdmin({ virtual = false, large = false }: { virtual?: boole
   const [pageSize, setPageSize] = useState(large ? 20 : 12);
   const [sort, setSort] = useState<DataTableSort>({ column: 'name', direction: 'ascending' });
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const selectedModels = useMemo(() => selected.size ? models.filter(m => selected.has(m.id)) : [], [models, selected]);
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState<'ready' | 'loading' | 'empty' | 'error' | 'forbidden'>('ready');
   const denied = view === 'forbidden';
@@ -292,6 +295,7 @@ export function ModelAdmin({ virtual = false, large = false }: { virtual?: boole
     <main className="model-admin-sheet">
       <nav className="model-admin-nav" aria-label="管理台示例">
         <a className="rw-pressable" href="#/">返回文档</a>
+        <a className="rw-pressable" href="#/patterns/system">设计系统</a>
         <a className="rw-pressable" href="#/patterns/model-admin" aria-current={!virtual && !large ? 'page' : undefined}>分页</a>
         <a className="rw-pressable" href="#/patterns/model-admin/pagination" aria-current={large ? 'page' : undefined}>分页 · 10,000 条</a>
         <a className="rw-pressable" href="#/patterns/model-admin/virtual" aria-current={virtual ? 'page' : undefined}>虚拟滚动 · 10,000 条</a>
@@ -326,7 +330,7 @@ export function ModelAdmin({ virtual = false, large = false }: { virtual?: boole
           setSort(next.sort); setCompact(next.compact); setPage(1);
           restore(next.layout);
         }} columns={columns} page={virtual ? undefined : rows} visible={visible}
-        selected={selected.size ? models.filter(m => selected.has(m.id)) : []}/>}
+        selected={selectedModels}/>}
       <FilterBar className="model-admin-filters" aria-label="模型筛选" filters={activeFilters}
         labels={filterLabels} onClear={clearFilters} actions={<>
           <Switch label="紧凑视图" checked={compact} onChange={event => setCompact(event.currentTarget.checked)} />
@@ -359,7 +363,7 @@ export function ModelAdmin({ virtual = false, large = false }: { virtual?: boole
           <Button size="sm" variant="secondary" disabled={busy || !ready} onClick={() => { void disable(result.failed, true); }}>仅重试失败项</Button></>}
       </aside>}
       {!denied && notice && <div className="model-admin-notice" role="status">{notice}</div>}
-      <DataTable ref={tableRegion} caption="模型服务" columns={columns} {...tableProps} rows={ready ? rows : []} getRowId={model => model.id} sort={sort}
+      <DataTable ref={tableRegion} caption="模型服务" columns={columns} {...tableProps} rows={ready ? rows : []} getRowId={modelId} sort={sort}
         responsive={autoCards ? 'cards' : 'scroll'} sortLabel="排序"
         onRowClick={cards ? row => {
           const region = tableRegion.current;
@@ -398,7 +402,7 @@ export function ModelAdmin({ virtual = false, large = false }: { virtual?: boole
         }}
         aria-busy={busy} onSortChange={next => { setSort(next); setPage(1); }}
         selection={{ pinned: 'left', ids: selected, onChange: setSelected, rowLabel: row => `选择 ${row.name}`,
-          pageLabel: virtual ? '全选筛选结果中的运行模型' : '全选当前页', isRowSelectable: row => row.online }}
+          pageLabel: virtual ? '全选筛选结果中的运行模型' : '全选当前页', isRowSelectable: canSelectModel }}
         loading={loading} skeletonRows={virtual ? 15 : pageSize}
         stateLabels={{ loading: '正在加载模型…', clearFilters: '清除筛选条件', retry: denied ? '恢复模拟权限' : '重新加载' }}
         stateDescriptions={{

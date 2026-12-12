@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from './locale.js';
 import { useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { Button } from './button.js';
 import { classes } from './theme.js';
@@ -114,8 +115,11 @@ export interface CalendarProps {
 }
 
 export function Calendar({
-  value,onValueChange,defaultMonth,min,max,isDateDisabled,weekStartsOn=1,locale='zh-CN',className,
+  value,onValueChange,defaultMonth,min,max,isDateDisabled,weekStartsOn=1,locale,className,
 }: CalendarProps){
+  const inherited = useLocale();
+  locale ??= inherited ?? 'zh-CN';
+  const en = locale.toLowerCase().startsWith('en');
   const heading=useId();
   const now=new Date();
   const today=dateAt(now.getFullYear(),now.getMonth(),now.getDate());
@@ -137,10 +141,10 @@ export function Calendar({
 
   return <div className={classes('rw-calendar',className)}>
     <div className="rw-calendar-head">
-      <Button size="sm" variant="secondary" aria-label="上个月" aria-disabled={previousDisabled}
+      <Button size="sm" variant="secondary" aria-label={en ? 'Previous month' : '上个月'} aria-disabled={previousDisabled}
         onClick={()=>{if(!previousDisabled)setActive(previous);}}>‹</Button>
       <strong id={heading} aria-live="polite">{title}</strong>
-      <Button size="sm" variant="secondary" aria-label="下个月" aria-disabled={nextDisabled}
+      <Button size="sm" variant="secondary" aria-label={en ? 'Next month' : '下个月'} aria-disabled={nextDisabled}
         onClick={()=>{if(!nextDisabled)setActive(next);}}>›</Button>
     </div>
     <MonthGrid heading={heading} month={active} active={active} today={today} target={target}

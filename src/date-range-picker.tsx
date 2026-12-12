@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from './locale.js';
 
 import { useId, useRef, useState } from 'react';
 import { Button } from './button.js';
@@ -36,7 +37,14 @@ function fields(value: DateRangeValue | null) {
   };
 }
 
+const englishPresets: Record<DateRangePreset, string> = {
+  '1h': 'Last hour', '24h': 'Last 24 hours', today: 'Today', yesterday: 'Yesterday',
+  '7d': 'Last 7 days', '30d': 'Last 30 days', month: 'This month', previousMonth: 'Last month',
+};
+
 function RangePanel({ label, value, onValueChange, timeZone, now }: DateRangePickerProps & { timeZone: string }) {
+  const locale = useLocale() ?? 'zh-CN';
+  const en = locale === 'en-US';
   const id = useId();
   const target = useRef<string | null>(null);
   const [today] = useState(() => parseDate(localMinute(now ?? new Date(), timeZone).slice(0, 10))!);
@@ -48,7 +56,7 @@ function RangePanel({ label, value, onValueChange, timeZone, now }: DateRangePic
   const [hover, setHover] = useState('');
   const [error, setError] = useState('');
   const choosingEnd = validDay(start) && !end;
-  const title = new Intl.DateTimeFormat('zh-CN', { timeZone: 'UTC', year: 'numeric', month: 'long' });
+  const title = new Intl.DateTimeFormat(locale, { timeZone: 'UTC', year: 'numeric', month: 'long' });
 
   function reveal(day: Date) {
     if (monthStart(day) < left) setLeft(leftMonth(day, false));
@@ -86,32 +94,32 @@ function RangePanel({ label, value, onValueChange, timeZone, now }: DateRangePic
   }
 
   function apply() {
-    if (!start || !end) return setError('请选择开始日期和结束日期。');
-    if (!validDay(start) || !validDay(end)) return setError('请输入有效日期，格式为 YYYY-MM-DD。');
-    if (!startTime || !endTime) return setError('请补全起止时间。');
+    if (!start || !end) return setError(en ? 'Select a start and end date.' : '请选择开始日期和结束日期。');
+    if (!validDay(start) || !validDay(end)) return setError(en ? 'Enter a valid date in YYYY-MM-DD format.' : '请输入有效日期，格式为 YYYY-MM-DD。');
+    if (!startTime || !endTime) return setError(en ? 'Enter both times.' : '请补全起止时间。');
     const from = start + 'T' + startTime, to = end + 'T' + endTime;
-    if (from > to) return setError('结束时间不能早于开始时间。');
+    if (from > to) return setError(en ? 'End must be on or after start.' : '结束时间不能早于开始时间。');
     onValueChange({ start: from, end: to, preset });
   }
 
   return <>
     <div className="rw-range-head">
       <Dialog.Title>{label}</Dialog.Title>
-      <Dialog.Description>时区 · {timeZone}</Dialog.Description>
+      <Dialog.Description>{en ? 'Time zone' : '时区'} · {timeZone}</Dialog.Description>
     </div>
     <div className="rw-range-body">
-      <div className="rw-range-presets" role="group" aria-label="快捷时间范围">
+      <div className="rw-range-presets" role="group" aria-label={en ? 'Presets' : '快捷时间范围'}>
         {(Object.keys(presets) as DateRangePreset[]).map(key =>
           <Button key={key} variant="quiet" size="sm" aria-pressed={preset === key}
-            onClick={() => choosePreset(key)}>{presets[key]}</Button>)}
+            onClick={() => choosePreset(key)}>{en ? englishPresets[key] : presets[key]}</Button>)}
       </div>
-      <div className="rw-range-fields" role="group" aria-label="自定义范围"
+      <div className="rw-range-fields" role="group" aria-label={en ? 'Custom range' : '自定义范围'}
         onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); apply(); } }}>
         {(['start', 'end'] as const).map(side => {
-          const name = side === 'start' ? '开始' : '结束';
+          const name = en ? (side === 'start' ? 'Start' : 'End') : side === 'start' ? '开始' : '结束';
           const time = side === 'start' ? 'startTime' : 'endTime';
           return <div key={side}>
-            <label htmlFor={id + side}>{name}日期</label>
+            <label htmlFor={id + side}>{name}{en ? ' date' : '日期'}</label>
             <input id={id + side} className="rw-input" value={draft[side]} placeholder="YYYY-MM-DD"
               maxLength={10} autoComplete="off" aria-describedby={error ? id + 'error' : undefined}
               onChange={event => {
@@ -119,7 +127,7 @@ function RangePanel({ label, value, onValueChange, timeZone, now }: DateRangePic
                 setDraft({ ...draft, [side]: event.target.value, preset: undefined });
               }}
               onBlur={() => { if (validDay(draft[side])) reveal(parseDate(draft[side])!); }}/>
-            <input type="time" aria-label={name + '时间'} className="rw-input" value={draft[time]}
+            <input type="time" aria-label={name + (en ? ' time' : '时间')} className="rw-input" value={draft[time]}
               onChange={event => {
                 setError('');
                 setDraft({ ...draft, [time]: event.target.value, preset: undefined });
@@ -129,15 +137,15 @@ function RangePanel({ label, value, onValueChange, timeZone, now }: DateRangePic
       </div>
       <div className="rw-range-months" onMouseLeave={() => setHover('')}>
         <div className="rw-range-nav">
-          <Button size="sm" variant="secondary" aria-label="上个月" disabled={dateKey(left) === '0001-01-01'}
+          <Button size="sm" variant="secondary" aria-label={en ? 'Previous month' : '上个月'} disabled={dateKey(left) === '0001-01-01'}
             onClick={() => { setLeft(moveMonth(left, -1)); setActive(moveMonth(active, -1)); }}>‹</Button>
-          <Button size="sm" variant="secondary" aria-label="下个月" disabled={dateKey(right) === '9999-12-01'}
+          <Button size="sm" variant="secondary" aria-label={en ? 'Next month' : '下个月'} disabled={dateKey(right) === '9999-12-01'}
             onClick={() => { setLeft(right); setActive(moveMonth(active, 1)); }}>›</Button>
         </div>
         {[left, right].map((month, i) => <div className="rw-calendar" key={dateKey(month)}>
           <strong id={id + i} aria-live="polite">{title.format(month)}</strong>
           <MonthGrid range heading={id + i} month={month} today={today} active={active} target={target}
-            weekStartsOn={1} locale="zh-CN" start={start} end={end}
+            weekStartsOn={1} locale={locale} start={start} end={end}
             preview={choosingEnd ? hover : undefined} onPreview={choosingEnd ? setHover : undefined}
             onSelect={select} onNavigate={navigate}/>
         </div>)}
@@ -145,10 +153,10 @@ function RangePanel({ label, value, onValueChange, timeZone, now }: DateRangePic
     </div>
     <div className="rw-range-footer">
       {error ? <span role="alert" id={id + 'error'}>{error}</span> :
-        <span role="status">{choosingEnd ? '请选择结束日期' : '范围包含起止时间'}</span>}
-      <Button variant="quiet" size="sm" onClick={() => onValueChange(null)}>清除</Button>
-      <Dialog.Close render={<Button size="sm" variant="secondary"/>}>取消</Dialog.Close>
-      <Button size="sm" onClick={apply}>应用</Button>
+        <span role="status">{en ? (choosingEnd ? 'Select end date' : 'Both endpoints included') : choosingEnd ? '请选择结束日期' : '范围包含起止时间'}</span>}
+      <Button variant="quiet" size="sm" onClick={() => onValueChange(null)}>{en ? 'Clear' : '清除'}</Button>
+      <Dialog.Close render={<Button size="sm" variant="secondary"/>}>{en ? 'Cancel' : '取消'}</Dialog.Close>
+      <Button size="sm" onClick={apply}>{en ? 'Apply' : '应用'}</Button>
     </div>
   </>;
 }
@@ -156,7 +164,8 @@ function RangePanel({ label, value, onValueChange, timeZone, now }: DateRangePic
 export function DateRangePicker({ label, value, onValueChange, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
   now, disabled, className }: DateRangePickerProps) {
   const [open, setOpen] = useState(false);
-  const summary = value && value.start.replace('T', ' ') + ' 至 ' + value.end.replace('T', ' ');
+  const en = useLocale() === 'en-US';
+  const summary = value && value.start.replace('T', ' ') + (en ? ' to ' : ' 至 ') + value.end.replace('T', ' ');
   return <Dialog.Root open={open && !disabled} onOpenChange={setOpen}>
     <Dialog.Trigger disabled={disabled} className={classes('rw-range-trigger', className)}
       render={<Button size="sm" variant="secondary"/>} title={summary || undefined}>
@@ -164,7 +173,7 @@ export function DateRangePicker({ label, value, onValueChange, timeZone = Intl.D
         <rect x="2.5" y="4" width="15" height="13.5" rx="1.5"/><path d="M6 2v4m8-4v4M3 8h14"/>
       </svg>
       <span>{label}</span>
-      <span>{value ? value.preset ? presets[value.preset] : '自定义' : '不限'}</span>
+      <span>{value ? value.preset ? (en ? englishPresets : presets)[value.preset] : en ? 'Custom' : '自定义' : en ? 'Any time' : '不限'}</span>
     </Dialog.Trigger>
     <Dialog.Content className="rw-range-panel">
       <RangePanel label={label} value={value} timeZone={timeZone} now={now}

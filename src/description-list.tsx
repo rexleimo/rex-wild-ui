@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from './locale.js';
 import { useEffect, useId, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { Button } from './button.js';
 import { classes } from './theme.js';
@@ -97,7 +98,10 @@ function TextValue({ item, labels }: { item: DescriptionListItem; labels: Descri
 }
 
 export function DescriptionList({ items, columns = 2, labels, className, ...props }: DescriptionListProps) {
-  const messages = { ...defaults, ...labels };
+  const messages = { ...(useLocale() === 'en-US' ? {
+    show: 'Show', hide: 'Hide', masked: 'Hidden', expand: 'Expand', collapse: 'Collapse',
+    copy: 'Copy', copyOriginal: 'Copy original', copied: 'Copied', copyError: 'Copy failed. Copy manually.',
+  } : defaults), ...labels };
   return <dl {...props} className={classes('rw-description-list', className)} data-columns={columns}>
     {items.map(item => <div key={item.id ?? item.label} className="rw-description-item" data-full={item.fullWidth || undefined}>
       <dt>{item.label}</dt>

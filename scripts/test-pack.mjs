@@ -3,6 +3,8 @@ import { copyFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { build } from 'vite';
+import assert from 'node:assert/strict';
 
 const pm = process.env.npm_execpath;
 if (!pm) throw new Error('Run through pnpm run test:pack.');
@@ -18,6 +20,23 @@ function run(script, args, cwd, capture = false) {
   if (result.error) throw result.error;
   if (result.status) throw new Error(result.stderr || result.stdout || script + ' failed');
   return result.stdout;
+}
+
+async function verifyTreeShaking(app) {
+  const input = join(app, 'button-only.js');
+  writeFileSync(input, "import { Button } from 'wild-ui'; console.log(Button);");
+  const result = await build({
+    root: app, configFile: false, logLevel: 'error',
+    build: { write: false, rollupOptions: { input } },
+  });
+  const files = result.output.filter(chunk => chunk.type === 'chunk')
+    .flatMap(chunk => Object.entries(chunk.modules).filter(([, mod]) => mod.renderedLength > 0)
+      .map(([id]) => id.replaceAll('\\', '/')));
+  const includes = file => files.some(id => id.endsWith('/wild-ui/dist/' + file + '.js'));
+  assert.ok(includes('button'), 'Check the installed button bundle');
+  for (const name of ['data-table', 'ai-chat', 'composer', 'series-plot', 'calendar']) {
+    assert.ok(!includes(name), 'Unexpected module in button-only build: ' + name);
+  }
 }
 
 try {
@@ -62,6 +81,10 @@ try {
       "import { Input, NumberInput, Textarea, IconButton, CardHeader, AlertDescription, SelectRoot, SelectTrigger, TabsList, TabsTrigger, TabsContent, toast } from 'wild-ui';",
       "import { Direction, Item, Marker, Typography } from 'wild-ui';",
       "assert.equal(version.split('.')[0], process.argv[2]);",
+      "import { LocaleProvider } from 'wild-ui';",
+      "const localized = renderToString(createElement(LocaleProvider, { locale: 'zh-CN' }, createElement(Theme, { density: 'compact' }, createElement(Pagination, { page: 1, pageCount: 2, onPageChange() {} }))));",
+      "assert.match(localized, /下一页/);",
+      "assert.match(localized, /data-rw-density=\"compact\"/);",
       "import { AIChat, AdvancedFilter, Artifact, ConversationHistory, SavedViews, Upload, downloadCsv, estimateTokens, matchesFilter, tableCsv, useFormList, validFilter } from 'wild-ui';",
       "assert.ok(AIChat && AdvancedFilter && ConversationHistory && SavedViews && Upload && downloadCsv && matchesFilter && useFormList && validFilter);",
       "assert.equal(estimateTokens('abcd'), 1);",
@@ -79,6 +102,7 @@ try {
     run(resolve(workspace, 'node_modules/typescript/bin/tsc'), ['--project', join(app, 'tsconfig.json')], app);
     run(resolve(workspace, 'node_modules/vite/bin/vite.js'), ['build', '--configLoader', 'runner'], app);
     run(join(app, 'assert.mjs'), [String(major)], app);
+    await verifyTreeShaking(app);
     copyFileSync(join(workspace, 'scripts/verify-hydration.mjs'), join(app, 'verify-hydration.mjs'));
     run(join(app, 'verify-hydration.mjs'), [join(workspace, 'package.json')], app);
     console.log('Packed consumer verified: React ' + major);

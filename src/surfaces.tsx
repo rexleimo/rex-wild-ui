@@ -4,7 +4,7 @@ import { useRender } from '@base-ui/react/use-render';
 import { classes } from './theme.js';
 
 export type CardProps = ComponentPropsWithoutRef<'div'> & {
-  density?: 'normal' | 'compact' | 'flush';
+  density?: 'normal' | 'comfortable' | 'compact' | 'flush';
   render?: useRender.RenderProp;
 };
 export const Card = forwardRef<HTMLDivElement, CardProps>(function Card({ density, render, className, ...props }, ref) {

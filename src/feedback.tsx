@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from './locale.js';
 import { useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { IconButton } from './button.js';
 import { Badge, type BadgeProps } from './surfaces.js';
@@ -24,8 +25,9 @@ export function Alert({
   title, tone = 'info', toneLabel, announcement, actions, icon, closeLabel, onDismiss, children, className, lang, ...props
 }: AlertProps) {
   const [dismissed, setDismissed] = useState(false);
+  const locale = useLocale();
   if (dismissed) return null;
-  const localized = lang?.toLowerCase().startsWith('zh') ? labels.zh : labels.en;
+  const localized = (lang ?? locale)?.toLowerCase().startsWith('zh') ? labels.zh : labels.en;
   const label = toneLabel === undefined && title != null ? localized[tone] : toneLabel;
   return <div {...props} lang={lang} data-tone={tone} className={classes('rw-alert', className)}>
     {icon && <AlertIcon>{icon}</AlertIcon>}
@@ -86,7 +88,9 @@ export interface SpinnerProps extends Omit<ComponentPropsWithoutRef<'span'>, 'ch
   /** Hide from assistive technology when adjacent text already announces the same work. */
   decorative?: boolean;
 }
-export function Spinner({ label = '正在加载', size = 'md', decorative = false, className, ...props }: SpinnerProps) {
+export function Spinner({ label, size = 'md', decorative = false, className, ...props }: SpinnerProps) {
+  const locale = useLocale();
+  label ??= locale === 'en-US' ? 'Loading' : '正在加载';
   return <span {...props} role={decorative ? undefined : 'status'} aria-hidden={decorative || undefined}
     className={classes('rw-spinner',className)} data-size={size}>
     {decorative ? null : <span className="rw-sr-only">{label}</span>}

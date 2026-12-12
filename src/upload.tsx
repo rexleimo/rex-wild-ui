@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from './locale.js';
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from './button.js';
@@ -17,6 +18,7 @@ export interface UploadProps {
 }
 
 function FilePreview({ file }: { file: File }) {
+  const en = useLocale() === 'en-US';
   const [preview, setPreview] = useState('');
   const image = /^image\/(png|jpeg|gif|webp)$/.test(file.type);
   const text = file.type.startsWith('text/') || /\.(json|md|txt|csv)$/i.test(file.name);
@@ -34,12 +36,14 @@ function FilePreview({ file }: { file: File }) {
     return () => reader.abort();
   }, [file, image, text]);
   if (!image && !text) return null;
-  return <details><summary>预览文件</summary>
+  return <details><summary>{en ? 'Preview file' : '预览文件'}</summary>
     {image ? preview && <img src={preview} alt={file.name}/> : <pre>{preview}</pre>}
   </details>;
 }
 
-export function Upload({ upload, onChange, validate, accept, defaultFile, disabled, label = '选择文件' }: UploadProps) {
+export function Upload({ upload, onChange, validate, accept, defaultFile, disabled, label }: UploadProps) {
+  const en = useLocale() === 'en-US';
+  label ??= en ? 'Choose file' : '选择文件';
   const [file, setFile] = useState(defaultFile);
   const [state, setState] = useState<UploadState>(file ? 'success' : 'empty');
   const [error, setError] = useState('');
@@ -55,7 +59,7 @@ export function Upload({ upload, onChange, validate, accept, defaultFile, disabl
   async function start(files: File[]) {
     if (disabled || !files.length) return;
     const next = files[0];
-    const reason = files.length > 1 ? '请一次选择一个文件。' : validate?.(next);
+    const reason = files.length > 1 ? (en ? 'Choose one file at a time.' : '请一次选择一个文件。') : validate?.(next);
     if (reason) { setError(reason); return; }
     task.current?.abort();
     const controller = task.current = new AbortController();
@@ -70,7 +74,7 @@ export function Upload({ upload, onChange, validate, accept, defaultFile, disabl
       if (!signal.aborted) update(next, 'success');
     } catch (err) {
       if (signal.aborted) return;
-      setError(err instanceof Error ? err.message : '上传失败，请重试。');
+      setError(err instanceof Error ? err.message : en ? 'Upload failed. Try again.' : '上传失败，请重试。');
       update(next, 'error');
     }
   }
@@ -83,17 +87,17 @@ export function Upload({ upload, onChange, validate, accept, defaultFile, disabl
       if (!e.currentTarget.closest('fieldset:disabled')) void start(Array.from(e.dataTransfer.files));
     }}>
     <div className="rw-tool-row"><FilePicker accept={accept} label={label} disabled={disabled} onSelect={start}/>
-      <small>或拖放单个文件到这里</small></div>
+      <small>{en ? 'or drop one file here' : '或拖放单个文件到这里'}</small></div>
     {file && <>
       <div className="rw-tool-row">
         <strong>{file.name}</strong>
-        <small role="status">{state === 'success' ? '已上传' : state === 'error' ? '上传失败' : '上传中'}</small>
-        {state === 'error' && <Button size="sm" variant="secondary" disabled={disabled} onClick={() => start([file])}>重试上传</Button>}
+        <small role="status">{en ? (state === 'success' ? 'Uploaded' : state === 'error' ? 'Failed' : 'Uploading') : state === 'success' ? '已上传' : state === 'error' ? '上传失败' : '上传中'}</small>
+        {state === 'error' && <Button size="sm" variant="secondary" disabled={disabled} onClick={() => start([file])}>{en ? 'Retry upload' : '重试上传'}</Button>}
         <Button size="sm" variant="quiet" disabled={disabled} onClick={() => {
           task.current?.abort(); setError(''); update(undefined, 'empty');
-        }}>{state === 'uploading' ? '取消上传' : '移除文件'}</Button>
+        }}>{en ? (state === 'uploading' ? 'Cancel upload' : 'Remove file') : state === 'uploading' ? '取消上传' : '移除文件'}</Button>
       </div>
-      {state === 'uploading' && <Progress label="上传进度" value={progress} max={100}/>}
+      {state === 'uploading' && <Progress label={en ? 'Upload progress' : '上传进度'} value={progress} max={100}/>}
       <FilePreview file={file}/>
     </>}
     {error && <small role="alert">{error}</small>}

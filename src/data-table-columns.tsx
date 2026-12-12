@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from './locale.js';
 
 import { useRef } from 'react';
 import { Button } from './button.js';
@@ -25,6 +26,10 @@ export interface DataTableColumnSettingsProps extends ColumnOrderProps {
 export function DataTableColumnSettings({
   columns, columnOrder, onColumnOrderChange, hiddenColumnIds, onHiddenColumnIdsChange, onReset, labels,
 }: DataTableColumnSettingsProps) {
+  if (useLocale() === 'zh-CN') labels = {
+    title: '列配置', pinned: '固定', reset: '恢复默认', close: '完成',
+    move: header => '移动' + header + '列，拖动或按上下方向键', ...labels,
+  };
   const title = labels?.title ?? 'Columns';
   const ordered = orderedTableColumns(columns, columnOrder);
   const reorder = useColumnMove(ordered, onColumnOrderChange, true);

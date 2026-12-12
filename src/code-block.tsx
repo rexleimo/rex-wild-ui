@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useLocale } from './locale.js';
 import { Button } from './button.js';
 
 export interface CodeSnippet {
@@ -15,7 +16,12 @@ export interface CodeBlockProps extends CodeSnippet {
   copiedLabel?: string;
   copyErrorLabel?: string;
 }
-export function CodeBlock({code,label,language,onOpenCode,openLabel='打开画布',copyLabel='复制代码',copiedLabel='已复制',copyErrorLabel='复制失败，可手动选择代码。'}:CodeBlockProps){
+export function CodeBlock({code,label,language,onOpenCode,openLabel,copyLabel,copiedLabel: copied,copyErrorLabel: failed}:CodeBlockProps){
+  const en = useLocale() === 'en-US';
+  openLabel ??= en ? 'Open canvas' : '打开画布';
+  copyLabel ??= en ? 'Copy code' : '复制代码';
+  const copiedLabel = copied ?? (en ? 'Copied' : '已复制');
+  const copyErrorLabel = failed ?? (en ? 'Copy failed. Select the code manually.' : '复制失败，可手动选择代码。');
   const openFromChat = useContext(OpenCodeContext);
   const open = onOpenCode ?? openFromChat;
   const [status,setStatus]=useState('');

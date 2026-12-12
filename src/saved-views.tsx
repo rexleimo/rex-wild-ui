@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from './locale.js';
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from './button.js';
@@ -10,6 +11,8 @@ export function SavedViews<T>({ storageKey, value, validate, onApply }: {
   validate: (candidate: unknown) => candidate is T;
   onApply: (value: T) => void;
 }) {
+  const en = useLocale() === 'en-US';
+  const input = useRef<HTMLInputElement>(null);
   const [views, setViews] = useState<Entry<T>[]>([]);
   const [name, setName] = useState('');
   const [notice, setNotice] = useState('');
@@ -22,10 +25,10 @@ export function SavedViews<T>({ storageKey, value, validate, onApply }: {
       const data: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
       const next = Array.isArray(data) ? data.filter(v => typeof v?.name === 'string' && validator.current(v.value)) : [];
       setViews(next);
-      if (!Array.isArray(data) || next.length !== data.length) setNotice('已忽略无效视图。');
+      if (!Array.isArray(data) || next.length !== data.length) setNotice(en ? 'Invalid views skipped.' : '已忽略无效视图。');
     } catch {
       setViews([]);
-      setNotice('无法读取本地视图。');
+      setNotice(en ? 'Unable to load saved views.' : '无法读取本地视图。');
     }
   }, [storageKey]);
 
@@ -34,25 +37,29 @@ export function SavedViews<T>({ storageKey, value, validate, onApply }: {
     try {
       localStorage.setItem(storageKey, JSON.stringify(next));
       setNotice(message);
-    } catch { setNotice('无法写入本地存储，修改仅在当前页面生效。'); }
+    } catch { setNotice(en ? 'Storage unavailable. Changes apply to this page only.' : '无法写入本地存储，修改仅在当前页面生效。'); }
   }
   const key = name.trim();
   const exists = views.some(v => v.name === key);
-  return <div className="rw-filter-builder" role="group" aria-label="保存视图">
+  return <div className="rw-filter-builder" role="group" aria-label={en ? 'Saved views' : '保存视图'}>
     <div className="rw-tool-row">
-      <input className="rw-input" aria-label="视图名称" placeholder="视图名称" maxLength={48}
+      <input className="rw-input" ref={input} aria-label={en ? 'View name' : '视图名称'} placeholder={en ? 'View name' : '视图名称'} maxLength={48}
         value={name} onChange={e => setName(e.target.value)}/>
       <Button size="sm" variant="secondary" disabled={!key} onClick={() => {
-        save([...views.filter(v => v.name !== key), { name: key, value }], '已保存「' + key + '」。');
+        save([...views.filter(v => v.name !== key), { name: key, value }], en ? 'Saved ' + key : '已保存「' + key + '」。');
         setName('');
-      }}>{exists ? '更新同名视图' : '保存当前视图'}</Button>
+        input.current?.focus();
+      }}>{en ? (exists ? 'Update view' : 'Save current view') : exists ? '更新同名视图' : '保存当前视图'}</Button>
     </div>
     {views.map(v => <div key={v.name} className="rw-tool-row">
       <strong>{v.name}</strong>
-      <Button size="sm" variant="secondary" aria-label={'应用视图 ' + v.name}
-        onClick={() => { onApply(v.value); setNotice('已应用「' + v.name + '」。'); }}>应用</Button>
-      <Button size="sm" variant="quiet" aria-label={'删除视图 ' + v.name}
-        onClick={() => save(views.filter(item => item !== v), '已删除「' + v.name + '」。')}>删除</Button>
+      <Button size="sm" variant="secondary" aria-label={(en ? 'Apply view ' : '应用视图 ') + v.name}
+        onClick={() => { onApply(v.value); setNotice(en ? 'Applied ' + v.name : '已应用「' + v.name + '」。'); }}>{en ? 'Apply' : '应用'}</Button>
+      <Button size="sm" variant="quiet" aria-label={(en ? 'Delete view ' : '删除视图 ') + v.name}
+        onClick={() => {
+          input.current?.focus();
+          save(views.filter(item => item !== v), en ? 'Deleted ' + v.name : '已删除「' + v.name + '」。');
+        }}>{en ? 'Delete' : '删除'}</Button>
     </div>)}
     <small role="status">{notice}</small>
   </div>;

@@ -1,6 +1,8 @@
 'use client';
 
-import { Fragment, forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type MouseEvent, type ReactNode, type Ref } from 'react';
+import { useLocale } from './locale.js';
+import { useDensity } from './theme.js';
+import { Fragment, useMemo, forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { Button } from './button.js';
 import { Empty } from './feedback.js';
 import { ColumnResizeHandle, columnSize, visibleTableColumns } from './data-table-columns.js';
@@ -153,13 +155,21 @@ function observeTableLayout(table: HTMLTableElement, stickyHeader: boolean) {
 
 const Table = forwardRef(function DataTable<T>({
   caption, columns, columnOrder, onColumnOrderChange, hiddenColumnIds, columnWidths, onColumnWidthsChange, rows, getRowId,
-  density = 'comfortable', stickyHeader = false, expandable, sort, onSortChange, selection, onCellCommit, cellEditLabel,
+  density: overrideDensity, stickyHeader = false, expandable, sort, onSortChange, selection, onCellCommit, cellEditLabel,
   responsive = 'scroll', responsiveBreakpoint = 640, onRowClick, rowActionLabel, cardActions, renderCard,
-  sortLabel = 'Sort by', moreLabel = 'More fields',
-  loading, skeletonRows = 6, error, empty = 'No results.', filtered = false, noMatch = 'No matching results.',
+  sortLabel, moreLabel,
+  loading, skeletonRows = 6, error, empty, filtered = false, noMatch,
   onClearFilters, onRetry, errorVariant = 'error', stateLabels, stateDescriptions, emptyAction,
   virtualized, onVirtualRangeChange, className, ...props
 }: DataTableProps<T>, ref: Ref<HTMLDivElement>) {
+  const inherited = useDensity();
+  const density = overrideDensity ?? inherited;
+  const zh = useLocale() === 'zh-CN';
+  sortLabel ??= zh ? '排序方式' : 'Sort by';
+  moreLabel ??= zh ? '更多字段' : 'More fields';
+  if (empty === undefined) empty = zh ? '暂无数据。' : 'No results.';
+  if (noMatch === undefined) noMatch = zh ? '没有匹配的结果。' : 'No matching results.';
+  if (zh) stateLabels = { retry: '重试', clearFilters: '清除筛选', loading: '正在加载…', ...stateLabels };
   const ordered = orderedTableColumns(columns, columnOrder);
   const reorder = useColumnMove(ordered, onColumnOrderChange, false);
   const available = visibleTableColumns(ordered, hiddenColumnIds);
@@ -212,17 +222,27 @@ const Table = forwardRef(function DataTable<T>({
     if (tableRef.current && (hasPins || stickyHeader || message)) return observeTableLayout(tableRef.current, stickyHeader);
   }, [columns, columnOrder, hiddenColumnIds, stickyHeader, hasPins, leadingPin, hasExpansion, hasSelection, message, cards, collapse]);
   const panelIdPrefix = useId();
-  const expandedKeys = new Set(expandable?.expandedRowKeys);
-  let rowCount = 1;
-  const entries = (state === 'rows' ? rows : []).map(row => {
-    const id = getRowId(row);
-    const expanded = expandedKeys.has(id);
-    const rowIndex = ++rowCount;
-    if (expanded) rowCount++;
-    return { row, id, rowIndex, expanded, selectable: selection?.isRowSelectable?.(row) ?? true };
-  });
-  const pageIds = entries.filter(entry => entry.selectable).map(entry => entry.id);
-  const count = pageIds.filter(id => selection?.ids.has(id)).length;
+  const expandedRows = expandable?.expandedRowKeys;
+  const isSelectable = selection?.isRowSelectable;
+  // Keep the virtual row index stable when only selection or column geometry changes.
+  const { entries, pageIds, rowCount, expandedKeys } = useMemo(() => {
+    const expandedKeys = new Set(expandedRows);
+    let rowCount = 1;
+    const pageIds: string[] = [];
+    const entries = (state === 'rows' ? rows : []).map(row => {
+      const id = getRowId(row);
+      const expanded = expandedKeys.has(id);
+      const rowIndex = ++rowCount;
+      if (expanded) rowCount++;
+      const selectable = isSelectable?.(row) ?? true;
+      if (hasSelection && selectable) pageIds.push(id);
+      return { row, id, rowIndex, expanded, selectable };
+    });
+    return { entries, pageIds, rowCount, expandedKeys };
+  }, [rows, state, getRowId, expandedRows, hasSelection, isSelectable]);
+  const selected = selection?.ids;
+  const count = useMemo(() => selected?.size
+    ? pageIds.reduce((n, id) => n + Number(selected.has(id)), 0) : 0, [pageIds, selected]);
   const all = pageIds.length > 0 && pageIds.length === count;
   const busy = pending || props['aria-busy'] === true || props['aria-busy'] === 'true';
   function select(ids: readonly string[], checked: boolean) {
@@ -245,7 +265,7 @@ const Table = forwardRef(function DataTable<T>({
   }
   function renderMessage() {
     const action = failed ? onRetry : state === 'no-match' ? onClearFilters : undefined;
-    const content = failed ? (error === true ? 'Could not load data.' : error)
+    const content = failed ? (error === true ? (zh ? '数据加载失败。' : 'Could not load data.') : error)
       : pending ? loading : filtered ? noMatch : empty;
     const variant = failed ? errorVariant : filtered ? 'no-match' : 'empty';
     const actions = action ? <Button size="sm" disabled={busy} onClick={() => {
@@ -260,7 +280,7 @@ const Table = forwardRef(function DataTable<T>({
     </div>;
     return cards ? body : <tbody><tr className="rw-table-message"><td colSpan={columnCount}>{body}</td></tr></tbody>;
   }
-  const pageCheck = selection && <PageCheckbox label={selection.pageLabel ?? 'Select this page'} checked={all}
+  const pageCheck = selection && <PageCheckbox label={selection.pageLabel ?? (zh ? '全选当前页' : 'Select this page')} checked={all}
     mixed={!all && count > 0} disabled={!pageIds.length || selection.disabled || busy || failed}
     onChange={event => select(pageIds, event.currentTarget.checked)} />;
   function rowCheck(row: T, id: string, selectable: boolean) {
@@ -280,14 +300,14 @@ const Table = forwardRef(function DataTable<T>({
   }
   function rowAction(row: T) {
     return onRowClick && <Button variant="ghost" size="xs" disabled={busy || failed} onClick={() => onRowClick(row)}>
-      {rowActionLabel?.(row) ?? 'Open details'}
+      {rowActionLabel?.(row) ?? (zh ? '打开详情' : 'Open details')}
     </Button>;
   }
   function sortControl(column: DataTableColumn<T>) {
     return column.sortable && onSortChange
       ? <Button size="sm" variant="quiet" disabled={busy || failed}
           aria-pressed={cards || collapsedColumns.includes(column) ? sort?.column === column.id : undefined}
-          aria-label={cards || collapsedColumns.includes(column) ? sortLabel + ': ' + column.header + (sort?.column === column.id ? ' (' + sort.direction + ')' : '') : undefined}
+          aria-label={cards || collapsedColumns.includes(column) ? sortLabel + ': ' + column.header + (sort?.column === column.id ? ' (' + (zh ? (sort.direction === 'ascending' ? '升序' : '降序') : sort.direction) + ')' : '') : undefined}
           onClick={() => onSortChange({
             column: column.id, direction: sort?.column === column.id && sort.direction === 'ascending' ? 'descending' : 'ascending',
           })}>{column.header}<span aria-hidden="true">{sort?.column === column.id ? sort.direction === 'ascending' ? ' ↑' : ' ↓' : ' ↕'}</span></Button>
@@ -304,7 +324,7 @@ const Table = forwardRef(function DataTable<T>({
         {expandable && <td className="rw-data-table-expand" {...expandProps}>
           <Button size="sm" variant="quiet" aria-expanded={expanded}
             aria-controls={expanded ? panelId : undefined}
-            aria-label={expandable.rowLabel?.(row) ?? `Row details: ${id}`}
+            aria-label={expandable.rowLabel?.(row) ?? (zh ? '行内详情 ' + id : `Row details: ${id}`)}
             onClick={() => {
               const next = new Set(expandedKeys);
               if (expanded) next.delete(id);
@@ -327,7 +347,7 @@ const Table = forwardRef(function DataTable<T>({
             const raw = row[column.accessorKey ?? column.id as keyof T];
             return <EditableCell key={column.id} {...cellProps[index]} rowHeader={column.rowHeader}
               value={String(raw ?? '')} numeric={typeof raw === 'number'}
-              label={cellEditLabel?.(row, column) ?? `Edit ${column.header}, ${id}`}
+              label={cellEditLabel?.(row, column) ?? (zh ? '编辑 ' + column.header + ' ' + id : `Edit ${column.header}, ${id}`)}
               onCommit={value => onCellCommit(id, column.id, value)}>{content}</EditableCell>;
           }
           return column.rowHeader
@@ -379,7 +399,7 @@ const Table = forwardRef(function DataTable<T>({
       </colgroup>}
       <thead><tr aria-rowindex={windowed ? 1 : undefined}>
         {expandable && <th scope="col" className="rw-data-table-expand" {...expandProps}>
-          <span className="rw-sr-only">{expandable.columnLabel ?? 'Row details'}</span>
+          <span className="rw-sr-only">{expandable.columnLabel ?? (zh ? '行内详情' : 'Row details')}</span>
         </th>}
         {selection && <th scope="col" className="rw-data-table-check" {...checkProps}>
           {pageCheck}
@@ -414,9 +434,12 @@ export type BulkActionsProps = Omit<ComponentPropsWithoutRef<'div'>, 'children'>
 };
 export const BulkActions = forwardRef<HTMLDivElement, BulkActionsProps>(function BulkActions({
   selectedCount, hiddenCount = 0, onClear, actions, busy = false,
-  selectionLabel = (selected, hidden) => `${selected} selected${hidden ? ` (${hidden} not on this page)` : ''}`,
-  clearLabel = 'Clear selection', className, ...props
+  selectionLabel, clearLabel, className, ...props
 }, ref) {
+  const zh = useLocale() === 'zh-CN';
+  clearLabel ??= zh ? '清除选择' : 'Clear selection';
+  selectionLabel ??= (n, hidden) => zh ? '已选 ' + n + ' 项' + (hidden ? '，其中 ' + hidden + ' 项不在本页' : '')
+    : n + ' selected' + (hidden ? ' (' + hidden + ' not on this page)' : '');
   return <div {...props} ref={ref} className={classes('rw-bulk-actions', className)}>
     <span role="status">{selectionLabel(selectedCount, hiddenCount)}</span>
     {selectedCount > 0 && <div className="rw-bulk-actions-controls">{actions}

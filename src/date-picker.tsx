@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from './locale.js';
 import { useId, useState } from 'react';
 import { Badge } from './surfaces.js';
 import { Calendar, type CalendarProps } from './calendar.js';
@@ -17,6 +18,8 @@ export interface DatePickerProps extends Omit<CalendarProps,'className'|'onValue
 }
 
 export function DatePicker({label,value,onValueChange,name,disabled=false,clearable=false,className,...calendar}:DatePickerProps){
+  const locale = useLocale();
+  const en = (calendar.locale ?? locale)?.toLowerCase().startsWith('en');
   const labelId=useId();
   const displayId=useId();
   const [open,setOpen]=useState(false);
@@ -24,13 +27,13 @@ export function DatePicker({label,value,onValueChange,name,disabled=false,cleara
     <div className="rw-date-picker-label" id={labelId}>{label}</div>
     <Popover.Root open={open && !disabled} onOpenChange={setOpen}>
       <Popover.Trigger aria-labelledby={labelId+' '+displayId} disabled={disabled} className="rw-date-picker-trigger">
-        <span id={displayId}>{value??'选择日期'}</span><span aria-hidden="true">▦</span>
+        <span id={displayId}>{value ?? (en ? 'Choose date' : '选择日期')}</span><span aria-hidden="true">▦</span>
       </Popover.Trigger>
       <Popover.Content className="rw-date-picker-panel">
         <Popover.Title>{label}</Popover.Title>
         <Calendar {...calendar} value={value} onValueChange={date=>{onValueChange(date);setOpen(false);}} />
-        {clearable && value && <div className="rw-date-picker-footer"><Badge tone="neutral">已选择</Badge>
-          <Button variant="quiet" size="sm" onClick={()=>{onValueChange(null);setOpen(false);}}>清除日期</Button>
+        {clearable && value && <div className="rw-date-picker-footer"><Badge tone="neutral">{en ? 'Selected' : '已选择'}</Badge>
+          <Button variant="quiet" size="sm" onClick={()=>{onValueChange(null);setOpen(false);}}>{en ? 'Clear date' : '清除日期'}</Button>
         </div>}
       </Popover.Content>
     </Popover.Root>

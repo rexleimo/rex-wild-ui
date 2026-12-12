@@ -1,5 +1,7 @@
 'use client';
+import { useLocale } from './locale.js';
 
+import { useRef } from 'react';
 import { Button } from './button.js';
 
 export type FilterField<T> = { id: string; label: string } & (
@@ -37,40 +39,45 @@ export function AdvancedFilter<T>({ fields, value, onChange }: {
   value: FilterGroup;
   onChange: (group: FilterGroup) => void;
 }) {
+  const en = useLocale() === 'en-US';
+  const add = useRef<HTMLButtonElement>(null);
   function create(field: FilterField<T>) {
     return { field: field.id, value: field.type === 'enum' ? field.options[0] ?? '' : '', upper: '' };
   }
   function update(index: number, patch: Partial<Rule>) {
     onChange({ ...value, rules: value.rules.map((r,i) => i === index ? { ...r, ...patch } : r) });
   }
-  return <div className="rw-filter-builder" role="group" aria-label="高级筛选">
+  return <div className="rw-filter-builder" role="group" aria-label={en ? 'Advanced filters' : '高级筛选'}>
     <div className="rw-tool-row">
-      <select aria-label="条件组合" className="rw-input" value={value.match}
+      <select aria-label={en ? 'Match conditions' : '条件组合'} className="rw-input" value={value.match}
         onChange={e => onChange({ ...value, match: e.target.value === 'all' ? 'all' : 'any' })}>
-        <option value="all">全部满足 · AND</option><option value="any">任一满足 · OR</option>
+        <option value="all">{en ? 'Match all · AND' : '全部满足 · AND'}</option><option value="any">{en ? 'Match any · OR' : '任一满足 · OR'}</option>
       </select>
-      <Button size="sm" variant="secondary" disabled={!fields.length}
-        onClick={() => onChange({ ...value, rules: [...value.rules, create(fields[0])] })}>添加条件</Button>
+      <Button ref={add} size="sm" variant="secondary" disabled={!fields.length}
+        onClick={() => onChange({ ...value, rules: [...value.rules, create(fields[0])] })}>{en ? 'Add condition' : '添加条件'}</Button>
     </div>
     {value.rules.map((rule, i) => {
       const field = fields.find(f => f.id === rule.field);
       return <div className="rw-tool-row" key={i}>
-        <select className="rw-input" aria-label={'筛选字段 ' + (i+1)} value={rule.field}
+        <select className="rw-input" aria-label={(en ? 'Field ' : '筛选字段 ') + (i+1)} value={rule.field}
           onChange={e => update(i, create(fields[e.target.selectedIndex]))}>
           {fields.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}
         </select>
-        {field?.type === 'enum' ? <select className="rw-input" aria-label={'筛选值 ' + (i+1)}
+        {field?.type === 'enum' ? <select className="rw-input" aria-label={(en ? 'Value ' : '筛选值 ') + (i+1)}
           value={rule.value} onChange={e => update(i, { value: e.target.value })}>
           {field.options.map(v => <option key={v}>{v}</option>)}
         </select> : <>{(['value','upper'] as const).map((key,n) => {
-          const label = n ? '最大值' : '最小值';
+          const label = en ? (n ? 'Maximum' : 'Minimum') : n ? '最大值' : '最小值';
           return <input className="rw-input" type="number" step="any" key={key} placeholder={label}
             aria-label={label + ' ' + (i+1)} value={rule[key]} onChange={e => update(i, { [key]: e.target.value })}/>;
         })}</>}
-        <Button size="sm" variant="quiet" aria-label={'移除条件 ' + (i+1)}
-          onClick={() => onChange({ ...value, rules: value.rules.filter((_,j) => j !== i) })}>移除</Button>
+        <Button size="sm" variant="quiet" aria-label={(en ? 'Remove condition ' : '移除条件 ') + (i+1)}
+          onClick={() => {
+            add.current?.focus();
+            onChange({ ...value, rules: value.rules.filter((_,j) => j !== i) });
+          }}>{en ? 'Remove' : '移除'}</Button>
       </div>;
     })}
-    {!validFilter(fields, value) && <small role="status">请至少填写一个边界，最小值不能大于最大值。</small>}
+    {!validFilter(fields, value) && <small role="status">{en ? 'Enter at least one bound. Minimum cannot exceed maximum.' : '请至少填写一个边界，最小值不能大于最大值。'}</small>}
   </div>;
 }

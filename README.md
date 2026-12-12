@@ -22,6 +22,36 @@ pnpm run dev
 
 打开终端显示的地址。用 **Ctrl / ⌘ + K** 搜中文、英文组件名或参数；组件页可以直接操作、调参数、复制 TSX。想看组件怎么配合使用，试「预设工作台」的创建与删除流程，或在 Drawer 示例里切换导出格式、推进任务进度。文档默认使用「狂野」档。业务场景还包含可提交、筛选和重试的后台任务队列，详见 [业务场景路线图](docs/business-patterns.md)。
 
+## 统一密度与语言
+
+在文档首页的「业务场景」进入「设计系统」，或访问 `#/patterns/system`。先翻到第二页，再用方向键切换语言和密度。表格会保留页码和搜索条件，示例下方的代码会随设置更新。小屏下表格使用卡片。
+
+```tsx
+import { useState } from 'react';
+import { LocaleProvider, Theme, Pagination, type Density, type Locale } from 'wild-ui';
+import 'wild-ui/styles.css';
+
+export function ModelPages({ locale, density }: { locale: Locale; density: Density }) {
+  const [page, setPage] = useState(1);
+  return (
+    <LocaleProvider locale={locale}>
+      <Theme density={density}>
+        <Pagination page={page} total={120} pageSize={20} onPageChange={setPage} />
+      </Theme>
+    </LocaleProvider>
+  );
+}
+```
+
+### 从单组件配置迁移
+
+1. 用 `LocaleProvider` 包住最外层 `Theme`，传入 `zh-CN` 或 `en-US`。`Theme` 将语言写入 `lang`。未使用 Provider 时，各组件保留原有默认语言。可用 `useLocale()` 获取当前语言，未配置时返回 `undefined`。
+2. 保留业务字段、错误信息和特殊提示。显式传入的组件文案优先。可逐项移除与内置翻译重复的 `labels`。本轮覆盖 Alert、Spinner、Form、Upload、Calendar、DatePicker、DateRangePicker、DescriptionList、CodeBlock、DataTable、列配置、BulkActions、FilterBar、AdvancedFilter、SavedViews 和 Pagination。业务数据、AI 消息及其他组件请继续提供自己的翻译。
+3. 为 `Theme` 选择 `comfortable` 或 `compact`。默认舒适，内层主题继承外层密度。按钮、表单控件、卡片和表格共享设置。需要局部调整时保留显式 `DataTable.density`、`Form.Field.density` 或 `Card.density`。卡片仍接受 `normal` 和 `flush`。自定义组件可读取 `useDensity()` 和 CSS 变量 `--rw-control-height`、`--rw-stack-gap`。
+4. 虚拟表格请保持 `rows`、`getRowId` 和 `selection.isRowSelectable` 的引用稳定。更改数据、已选 ID 集合或展开行时创建新对象。这样勾选和调整列宽时可以复用行索引。
+
+组件库提供 ESM 命名导出，样式需单独导入。`pnpm run test:pack` 会在 React 18 和 19 的使用方项目中验证安装及渲染，并检查只引用 Button 的产物是否排除了表格、图表、日历和 AI 对话模块。完整组合示例可参考 [界面设置](demo/system-demo.tsx) 和 [模型服务管理台](demo/model-admin.tsx)。
+
 ## 在 React 项目里用
 
 在本仓库执行：
