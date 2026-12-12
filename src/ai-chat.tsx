@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from './button.js';
+import { Context } from './context.js';
 import { Chat } from './chat-shell.js';
 import { OpenCodeContext, type CodeSnippet } from './code-block.js';
 import { Composer, type ComposerOptions, type ComposerDraft } from './composer.js';
@@ -28,6 +29,11 @@ export interface AIChatProps {
   suggestions?: readonly string[];
   composer?: ComposerOptions;
   tasks?: ChatTasks;
+  /** Set a distinct React key for each session. Interrupted replies reopen as stopped. */
+  initialSession?: ChatSession;
+  onSessionChange?: (session: ChatSession) => void;
+  contextWindow?: number;
+  countTokens?: (text: string) => number;
   header?: ReactNode;
   /** Enable opening completed code blocks in a host-owned editor. */
   onOpenCode?: (snippet: CodeSnippet) => void;
@@ -35,6 +41,20 @@ export interface AIChatProps {
 
 interface Answer { parts: MessagePart[]; status?: MessageState }
 interface Turn { prompt: ComposerDraft; answers: Answer[]; selected: number }
+
+export interface ChatSession { draft: ComposerDraft; turns: Turn[]; includeHistory?: boolean }
+
+/** Approximate plain text only. Supply the model's tokenizer for model-specific counts. */
+export function estimateTokens(text: string) {
+  let units = 0;
+  for (const char of text) units += char.codePointAt(0)! < 128 ? 1 : 4;
+  return Math.ceil(units / 4);
+}
+
+function restoreTurns(turns: Turn[]) {
+  return turns.map(turn => ({ ...turn, answers: turn.answers.map((answer): Answer => answer.status === 'streaming'
+    ? { status: 'stopped', parts: finishParts(answer.parts, 'stopped') } : answer) }));
+}
 
 function userMessage({ text, references, attachments }: ComposerDraft): AIChatMessage {
   const message: AIChatMessage = { role: 'user', content: text };
@@ -78,6 +98,20 @@ function answerContent(parts: MessagePart[]) {
     .filter(Boolean).join('\n\n');
 }
 
+function historyMessages(turns: Turn[]) {
+  const messages: AIChatMessage[] = [];
+  for (const turn of turns) {
+    const content = answerContent(turn.answers[turn.selected].parts);
+    if (content) messages.push(userMessage(turn.prompt), { role: 'assistant', content });
+  }
+  return messages;
+}
+
+function countMessage(message: AIChatMessage, count: (text: string) => number) {
+  return count(message.content) + [...message.attachments ?? [], ...message.references ?? []]
+    .reduce((total, item) => total + count(item.content), 0);
+}
+
 export interface AssistantTurnProps {
   label?: string;
   markdown?: string;
@@ -111,9 +145,20 @@ export function AssistantTurn({ label, markdown, parts, status, onRegenerate, br
   </Message>;
 }
 
-export function AIChat({ stream, assistant = '助手', label = 'AI 对话', empty, suggestions, composer, tasks, header, onOpenCode }: AIChatProps) {
-  const [draft, setDraft] = useState<ComposerDraft>({ text: '' });
-  const [turns, setTurns] = useState<Turn[]>([]);
+export function AIChat({ stream, assistant = '助手', label = 'AI 对话', empty, suggestions, composer, tasks, header, onOpenCode,
+  contextWindow, countTokens = estimateTokens, initialSession, onSessionChange }: AIChatProps) {
+  const [draft, setDraft] = useState<ComposerDraft>(initialSession?.draft ?? { text: '' });
+  const [turns, setTurns] = useState<Turn[]>(() => restoreTurns(initialSession?.turns ?? []));
+  const [includeHistory, setIncludeHistory] = useState(initialSession?.includeHistory ?? true);
+  const listener = useRef(onSessionChange);
+  useEffect(() => { listener.current = onSessionChange; }, [onSessionChange]);
+  useEffect(() => { listener.current?.({ draft, turns, includeHistory }); }, [draft, turns, includeHistory]);
+  const capacity = contextWindow && contextWindow > 0 ? contextWindow : undefined;
+  const historyTokens = useMemo(() => capacity && includeHistory
+    ? historyMessages(turns).reduce((total, message) => total + countMessage(message, countTokens), 0) : 0,
+    [capacity, includeHistory, turns, countTokens]);
+  const used = capacity ? historyTokens + countMessage(userMessage(draft), countTokens) : 0;
+  const over = Boolean(capacity && used > capacity);
   const active = useRef<AbortController | null>(null);
   const last = turns.at(-1);
   const busy = last?.answers[last.selected].status === 'streaming';
@@ -141,17 +186,16 @@ export function AIChat({ stream, assistant = '助手', label = 'AI 对话', empt
 
   async function generate(prompt: ComposerDraft, regenerate = false) {
     if (waiting || active.current || (!prompt.text.trim() && !prompt.references?.length && !prompt.attachments?.length)) return;
-    const controller = new AbortController();
-    active.current = controller;
     const history = regenerate ? turns.slice(0, -1) : turns;
     const versions = regenerate && last ? last.answers : [];
-    const messages: AIChatMessage[] = [];
-    for (const turn of history) {
-      const content = answerContent(turn.answers[turn.selected].parts);
-      if (!content) continue;
-      messages.push(userMessage(turn.prompt), { role: 'assistant', content });
-    }
+    const messages = includeHistory ? historyMessages(history) : [];
     messages.push(userMessage(prompt));
+    if (capacity && messages.reduce((sum, m) => sum + countMessage(m, countTokens), 0) > capacity) {
+      if (!regenerate) setDraft(prompt);
+      return;
+    }
+    const controller = new AbortController();
+    active.current = controller;
     if (!regenerate) setDraft({ text: '' });
     let parts: MessagePart[] = [];
     function publish(status?: MessageState) {
@@ -182,7 +226,18 @@ export function AIChat({ stream, assistant = '助手', label = 'AI 对话', empt
       {suggestions?.map(prompt => <Button key={prompt} variant="secondary" size="sm"
         onClick={() => void generate({ ...draft, text: prompt })}>{prompt}</Button>)}
     </div>}
-    composer={<Composer {...composer} busy={busy} disabled={waiting} value={draft} onChange={setDraft}
+    composer={<Composer {...composer} sendDisabled={over} contextBar={capacity && <div className="rw-chat-budget">
+      <Context label="预计 Token" usedTokens={used} maxTokens={capacity} parts={[
+        { id: 'history', label: '历史消息', tokens: historyTokens },
+        { id: 'text', label: '当前输入', tokens: countTokens(draft.text) },
+        ...(draft.references ?? []).map(r => ({ id: 'ref-' + r.id, label: '@' + r.label, tokens: countTokens(r.content) })),
+        ...(draft.attachments ?? []).map(f => ({ id: 'file-' + f.id, label: f.name, tokens: countTokens(f.content) })),
+      ]} actions={!!(draft.attachments?.length || draft.references?.length) &&
+        <Button size="sm" variant="secondary" onClick={() => setDraft({ text: draft.text })}>清除引用和附件</Button>}/>
+      {turns.length > 0 && <label><input type="checkbox" checked={includeHistory} disabled={busy}
+        onChange={e => setIncludeHistory(e.target.checked)}/>携带历史</label>}
+      {over && <small role="status">已超出上下文容量，请缩短输入或减少引用。</small>}
+    </div>} busy={busy} disabled={waiting} value={draft} onChange={setDraft}
       onSend={prompt => void generate(prompt)} onStop={stop}/>}>
     {turns.length ? turns.map((turn, i) => {
       const answer = turn.answers[turn.selected];

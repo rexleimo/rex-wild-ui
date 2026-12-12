@@ -2251,3 +2251,21 @@ button.rw-stat-card:enabled:hover { background: var(--rw-surface); border-color:
 @media (forced-colors: active) {
   .rw-number-rail:has(.rw-number-value:focus-visible) { outline-color: Highlight; }
 }
+
+.rw-tool-row { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; min-width:0; overflow-wrap:anywhere; }
+.rw-tool-row > .rw-input { flex:1 1 8rem; min-width:0; max-width:100%; width:auto; }
+.rw-tool-row > strong { flex:1; }
+.rw-filter-builder { display:grid; gap:.5rem; min-width:0; }
+
+.rw-upload { display:grid; gap:.65rem; min-width:0; padding:.85rem; border:1px dashed var(--rw-outline); font-size:.875rem; }
+.rw-upload[data-over] { outline:2px solid var(--rw-accent); }
+.rw-upload summary { cursor:pointer; }
+.rw-upload img { max-width:100%; max-height:14rem; }
+.rw-upload pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:12rem; overflow:auto; }
+.rw-upload [role=alert] { color:var(--rw-danger); }
+
+.rw-chat-budget { display:flex; align-items:center; flex-wrap:wrap; gap:.3rem .75rem; margin-bottom:.45rem; font-size:.8rem; }
+.rw-chat-budget .rw-context-trigger { min-width:0; font-size:.8rem; padding:.25rem .4rem; }
+.rw-chat-budget small { color:var(--rw-danger); font-size:.8rem; }
+.rw-conversations > .rw-tool-row { padding-block:.55rem; border-bottom:1px solid var(--rw-grid); }
+.rw-conversations .rw-tool-row > .rw-button:first-child { flex:1 1 9rem; text-align:start; justify-content:start; white-space:normal; overflow-wrap:anywhere; min-width:0; }

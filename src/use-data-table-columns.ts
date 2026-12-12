@@ -85,6 +85,8 @@ export function useDataTableColumns(columns: readonly Column[], storageKey?: str
     hiddenColumnIds: layout.hiddenColumnIds,
   };
   return {
+    snapshot: { version: 1, order: layout.columnOrder, hidden: [...layout.hiddenColumnIds], widths: Object.fromEntries(layout.columnWidths) },
+    restore: (snapshot: unknown) => update(decode(columns, JSON.stringify(snapshot ?? null))),
     tableProps: {
       ...shared, columnWidths: layout.columnWidths,
       onColumnWidthsChange: (columnWidths: ReadonlyMap<string, number>) => update({ columnWidths }),

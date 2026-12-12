@@ -1,12 +1,23 @@
 import { useRef, useState } from 'react';
-import { AIChat, Button, Checkpoint, CodeBlock, Confirmation, DiffView, Empty, type AIChatRequest, type CodeSnippet, type DiffReview } from '../src';
+import { AIChat, ConversationHistory, type ChatSession, type MessagePart, Button, Checkpoint, CodeBlock, Confirmation, DiffView, Empty, type AIChatRequest, type CodeSnippet, type DiffReview } from '../src';
 
 const sample = `export function formatRequests(count: number) {
   return count.toLocaleString('zh-CN') + ' 次';
 }`;
 
-async function* respond({ messages, signal }: AIChatRequest) {
+async function* respond({ messages, signal, attempt }: AIChatRequest): AsyncGenerator<string | MessagePart> {
   const latest = messages[messages.length - 1];
+  const kind = /json/i.test(latest.content) ? 'json' : /markdown/i.test(latest.content) ? 'markdown'
+    : /代码预览/.test(latest.content) ? 'code' : null;
+  if (kind) {
+    const result = {
+      json: { title: '指标配置', content: '{"metric":"requests","period":"24h","enabled":true}' },
+      markdown: { title: '指标说明', content: '## 请求量\n\n统计近 **24 小时** 的请求总数。\n\n- 单位为次\n- 刷新间隔为两小时' },
+      code: { title: '请求量格式化', content: sample, language: 'ts' },
+    };
+    yield { id: 'preview', type: 'artifact', kind, ...result[kind], version: attempt };
+    return;
+  }
   const supplied = latest.attachments?.[0]?.content ?? latest.references?.[0]?.content;
   const code = supplied ?? (/延迟/.test(latest.content)
     ? "export function formatLatency(ms: number) {\n  return Math.round(ms) + ' ms';\n}"
@@ -27,7 +38,34 @@ async function* respond({ messages, signal }: AIChatRequest) {
 type Snapshot = CodeSnippet & { title: string };
 const version = (i: number) => 'CP-' + String(i + 1).padStart(2, '0');
 
+type Conversation = { id: string; name?: string; session?: ChatSession };
+
+function describe({ id, name, session }: Conversation) {
+  const prompts = session?.turns.map(turn => turn.prompt.text) ?? [];
+  const answers = session?.turns.flatMap(turn => turn.answers.flatMap(answer => answer.parts.map(part =>
+    part.type === 'text' ? part.markdown : part.type === 'artifact' ? part.title + ' ' + part.content : ''))) ?? [];
+  return { id, title: name || prompts[0]?.slice(0, 28) || '新会话 ' + id, searchText: [...prompts, ...answers].join(' ') };
+}
+
 export function CodeWorkbench() {
+  const nextId = useRef(2);
+  const [sessions, setSessions] = useState<Conversation[]>([{ id: '1' }]);
+  const [active, setActive] = useState('1');
+  function create() {
+    const id = String(nextId.current++);
+    setSessions(previous => [{ id }, ...previous]);
+    setActive(id);
+  }
+  function update(id: string, patch: Partial<Conversation>) {
+    setSessions(previous => previous.map(item => item.id === id ? { ...item, ...patch } : item));
+  }
+  function remove(id: string) {
+    const remaining = sessions.filter(item => item.id !== id);
+    setSessions(remaining);
+    if (!remaining.length) create();
+    else if (active === id) setActive(remaining[0].id);
+  }
+  const selected = sessions.find(item => item.id === active)!;
   const [versions, setVersions] = useState<Snapshot[]>([]);
   const [index, setIndex] = useState(0);
   const current = versions[index];
@@ -59,12 +97,19 @@ export function CodeWorkbench() {
 
   return <div className="ai-code-grid">
     <section className="ai-review-panel" aria-label="代码对话">
-      <header className="ai-review-panel-heading"><h1>代码助手</h1><small>本地示例 · 不执行代码</small></header>
-      <AIChat label="代码对话记录" assistant="代码助手" stream={respond} onOpenCode={open}
-        suggestions={['生成请求量格式化函数', '生成延迟格式化函数']}
+      <header className="ai-review-panel-heading"><h1>代码助手</h1><ConversationHistory items={sessions.map(describe)} current={active}
+        onSelect={setActive} onCreate={create} onDelete={remove} onRename={(id, name) => update(id, { name })}
+        description="记录仅保留在本页，刷新后清空。切换会话会停止生成，右侧画布独立保留。"/></header>
+      <div className="ai-session-title"><strong>{describe(selected).title}</strong><small>本地模拟 · 不执行代码</small></div>
+      <AIChat key={active} contextWindow={4096} initialSession={selected.session}
+        onSessionChange={session => update(active, { session })} label="代码对话记录" assistant="代码助手" stream={respond} onOpenCode={open}
+        suggestions={['生成请求量格式化函数', '生成延迟格式化函数', '生成 JSON 配置', '生成 Markdown 说明', '生成代码预览']}
         empty={<><strong>从一段代码开始</strong><p>选择示例，或粘贴长代码作为附件。打开画布后可以编辑、对比并恢复历史版本。</p></>}
         composer={{ placeholder: '输入 / 选择示例，@ 引用代码', characterBudget: 8000,
-          commands: [{ name: 'latency', label: '格式化延迟', prompt: '生成延迟格式化函数' }],
+          commands: [{ name: 'latency', label: '格式化延迟', prompt: '生成延迟格式化函数' },
+            { name: 'json', label: 'JSON 配置', prompt: '生成 JSON 配置' },
+            { name: 'md', label: 'Markdown 说明', prompt: '生成 Markdown 说明' },
+            { name: 'code', label: '代码预览', prompt: '生成代码预览' }],
           references: [{ id: 'sample', label: '请求量示例', content: sample },
             ...(current ? [{ id: 'draft', label: '画布草稿', content: draft }] : [])] }} />
     </section>

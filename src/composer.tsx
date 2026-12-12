@@ -31,6 +31,8 @@ export interface ComposerProps extends ComposerOptions {
   onStop?: () => void;
   disabled?: boolean;
   busy?: boolean;
+  sendDisabled?: boolean;
+  contextBar?: ReactNode;
   label?: string;
 }
 
@@ -68,7 +70,7 @@ function Preview({ title, content, caption }: { title: string; content: string; 
   </Dialog.Root>;
 }
 
-export function Composer({ value, onChange, onSend, onStop, disabled, busy, label = '消息', placeholder,
+export function Composer({ value, onChange, onSend, onStop, disabled, busy, sendDisabled, contextBar, label = '消息', placeholder,
   references = [], commands = [], pasteThreshold = 500, modelSelector, characterBudget }: ComposerProps) {
   const id = useId();
   const input = useRef<HTMLTextAreaElement>(null);
@@ -80,7 +82,7 @@ export function Composer({ value, onChange, onSend, onStop, disabled, busy, labe
   const [index, setIndex] = useState(0);
   const { text, references: selected = [], attachments = [] } = value;
   const hasItems = selected.length + attachments.length > 0;
-  const canSend = !busy && !disabled && (Boolean(text.trim()) || hasItems);
+  const canSend = !busy && !disabled && !sendDisabled && (Boolean(text.trim()) || hasItems);
   const size = useMemo(() => lengthOf(text) + [...selected, ...attachments]
     .reduce((total, item) => total + lengthOf(item.content), 0), [value]);
   const options = menu?.trigger === '@' ? references.filter(ref => !selected.some(item => item.id === ref.id)) : commands;
@@ -146,6 +148,7 @@ export function Composer({ value, onChange, onSend, onStop, disabled, busy, labe
   }
   return <form className="rw-composer" onSubmit={event => { event.preventDefault(); send(); }}>
     <label className="rw-sr-only" htmlFor={id}>{label}</label>
+    {contextBar}
     <InputGroup>
       {hasItems && <ul className="rw-composer-items" aria-label="随消息发送的内容">
         {selected.map(ref => <li className="rw-composer-reference" key={'ref-' + ref.id}>

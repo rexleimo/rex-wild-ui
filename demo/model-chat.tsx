@@ -142,7 +142,7 @@ async function* streamModel(model: ChatModel, request: AIChatRequest): AsyncGene
 function DemoChat({ model, selector, onChange }: { model: ChatModel; selector?: ReactNode; onChange: (next: LimitState) => void }) {
   const { tasks, header, propose } = useModelCheckpoints(model, onChange);
   const { testResults, startTests } = useModelTests(model);
-  return <AIChat assistant={model.name} tasks={{ ...tasks, testResults }} header={header}
+  return <AIChat contextWindow={8192} assistant={model.name} tasks={{ ...tasks, testResults }} header={header}
     composer={{ ...composerOptions(model), modelSelector: selector }} suggestions={prompts} empty={<>
     <strong>与 {model.name} 对话</strong>
     <p>试试运行模型测试，查看失败详情并重新运行。</p>

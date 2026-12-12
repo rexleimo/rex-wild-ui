@@ -10,7 +10,8 @@ export { AspectRatio, Avatar, ButtonGroup, ScrollArea, type AspectRatioProps, ty
 export { DropdownMenu, type DropdownMenuContentProps, type DropdownMenuItemProps } from './dropdown-menu.js';
 export { Toast, toast, useToast, type ToastOptions, type ToastUpdate, type ToastViewportProps } from './toast.js';
 export { Field, type FieldProps, type FieldControlProps } from './field.js';
-export { Form, FormField, FormSection, type FormProps, type FormFieldProps, type FormSectionProps, type FormErrors } from './form.js';
+export { Upload, type UploadProps, type UploadState } from './upload.js';
+export { Form, useFormList, FormField, FormSection, type FormProps, type FormFieldProps, type FormSectionProps, type FormErrors } from './form.js';
 export { Drawer, type DrawerContentProps } from './dialog.js';
 export { Combobox, type ComboboxContentProps } from './combobox.js';
 export { Progress, type ProgressProps } from './progress.js';
@@ -19,6 +20,9 @@ export { ThemedSelect, type ThemedSelectOption, type ThemedSelectProps } from '.
 export { Pagination, type PaginationProps, type PaginationLabels } from './pagination.js';
 export { DataTable, BulkActions, type DataTableProps, type DataTableColumn, type DataTableSort, type DataTableExpansion, type BulkActionsProps } from './data-table.js';
 export { DataTableColumnSettings, type DataTableColumnSettingsProps } from './data-table-columns.js';
+export { AdvancedFilter, matchesFilter, validFilter, type FilterField, type FilterGroup } from './advanced-filter.js';
+export { SavedViews } from './saved-views.js';
+export { tableCsv, downloadCsv, type CsvColumn } from './table-csv.js';
 export { useDataTableColumns } from './use-data-table-columns.js';
 export { FilterBar, type FilterBarProps, type FilterBarLabels, type FilterChipItem } from './filter-bar.js';
 
@@ -60,7 +64,9 @@ export { Tool, type ToolProps, type ToolState } from './tool.js';
 export { Alert, AlertTitle, AlertDescription, AlertIcon, AlertAction, Empty, Spinner, type AlertProps, type EmptyProps, type SpinnerProps } from './feedback.js';
 
 export { Chat, type ChatProps } from './chat-shell.js';
-export { AIChat, AssistantTurn, type AIChatMessage, type AIChatRequest, type AIChatProps, type AssistantTurnProps } from './ai-chat.js';
+export { ConversationHistory, type ConversationItem, type ConversationHistoryProps } from './conversation-history.js';
+export { AIChat, AssistantTurn, estimateTokens, type ChatSession, type AIChatMessage, type AIChatRequest, type AIChatProps, type AssistantTurnProps } from './ai-chat.js';
+export { Artifact, type ArtifactPart } from './message-parts.js';
 export type { ChatTasks, MessagePart } from './message-parts.js';
 export { Composer, type ComposerProps, type ComposerOptions, type ComposerDraft, type ComposerCommand, type ComposerReference, type ComposerAttachment } from './composer.js';
 export { StreamingMarkdown, type StreamingMarkdownProps } from './streaming-markdown.js';

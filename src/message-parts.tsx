@@ -23,7 +23,7 @@ export type MessagePart =
   | { type: 'test-results'; id: string; runId: string; label: string }
   | { type: 'checkpoint'; id: string; checkpointId: string; label: string }
   | { type: 'confirmation'; id: string; requestId: string; label: string }
-  | { type: 'artifact'; id: string; title: string; version: number; kind: 'code' | 'doc' | 'table'; content: string; language?: string };
+  | { type: 'artifact'; id: string; title: string; version: number; kind: 'code' | 'doc' | 'table' | 'markdown' | 'json'; content: string; language?: string };
 
 function duration(ms?: number) {
   if (ms === undefined || !Number.isFinite(ms) || ms < 0) return '';
@@ -49,15 +49,25 @@ function toolData(value: unknown) {
   catch { return <p>无法展示此数据。</p>; }
 }
 
-const kinds = { code: '代码', doc: '文档', table: '表格' };
-function Artifact({ part }: { part: Extract<MessagePart, { type: 'artifact' }> }) {
+const kinds = { code: '代码', doc: '文档', table: '表格', markdown: 'Markdown', json: 'JSON' };
+export type ArtifactPart = Extract<MessagePart, { type: 'artifact' }>;
+export function Artifact({ part }: { part: ArtifactPart }) {
+  const [raw, setRaw] = useState(false);
+  const json = part.kind === 'json' || (part.kind === 'code' && part.language === 'json');
+  const language = json ? 'json' : part.kind === 'code' ? part.language : 'markdown';
   const [open, setOpen] = useState(false);
   const id = useId();
+  let code = part.content;
+  let invalid = false;
+  if (open && json && !raw) {
+    try { code = JSON.stringify(JSON.parse(code), null, 2); }
+    catch { invalid = true; }
+  }
   function download() {
     const link = document.createElement('a');
     const url = URL.createObjectURL(new Blob([part.content], { type: 'text/plain;charset=utf-8' }));
     link.href = url;
-    const suffix = part.kind !== 'code' ? 'md' : part.language === 'json' ? 'json' : 'txt';
+    const suffix = json ? 'json' : part.kind === 'code' ? 'txt' : 'md';
     link.download = part.title.replace(/[\\/:*?"<>|]/g, '-') + '-v' + part.version + '.' + suffix;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -70,9 +80,13 @@ function Artifact({ part }: { part: Extract<MessagePart, { type: 'artifact' }> }
       <Button variant="quiet" size="sm" onClick={download}>下载</Button>
     </div>
     <div id={id} hidden={!open} className="rw-artifact-preview">
-      {open && (part.kind === 'code'
-        ? <CodeBlock label={part.title} language={part.language} code={part.content}/>
-        : <StreamingMarkdown markdown={part.content}/>)}
+      {open && <>
+        <Button size="sm" variant="quiet" onClick={() => setRaw(!raw)}>{raw ? '查看预览' : '查看原文'}</Button>
+        {invalid && <p role="status">JSON 格式无效，已显示原文。</p>}
+        {raw || json || part.kind === 'code'
+          ? <CodeBlock label={part.title} language={language} code={code}/>
+          : <StreamingMarkdown markdown={part.content}/>}
+      </>}
     </div>
   </section>;
 }

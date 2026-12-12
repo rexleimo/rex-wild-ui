@@ -32,6 +32,9 @@ export const chatCatalog: readonly Spec[] = [
     preview: () => <AIChatPreview/>, api: [
       ['stream', '(request: AIChatRequest) => AsyncIterable<string | MessagePart>', '字符串追加正文，同一 id 的消息段原位更新。messages 包含当前问题和已选历史，attempt 从 1 开始，停止时 signal 中止。'],
       ['assistant / label', 'string', '回复署名和对话区域名称。'],
+      ['ConversationHistory', 'items / current / onSelect / onRename / onDelete / onCreate', '在代码助手中按标题或消息搜索。将每个会话的 ChatSession 通过 initialSession 和 onSessionChange 接入 AIChat，切换时同步更新 key。'],
+      ['contextWindow / countTokens', 'number / (text: string) => number', '按历史、输入、引用和附件估算 Token，超出容量后暂停发送。可传入模型对应的分词函数。'],
+      ['Artifact', 'part: ArtifactPart', '预览、查看原文、下载 Markdown、代码和 JSON。代码助手中可用 /json、/md 和 /code 体验。'],
       ['onOpenCode', '(snippet: CodeSnippet) => void', '在已完成回复的代码块上启用打开画布，回调接收代码原文及语言。'],
       ['composer', 'ComposerOptions', '设置 @ 引用、/ 快捷指令、附件阈值和模型选择器。用户消息中的 references 和 attachments 保留本轮引用和粘贴原文。'],
       ['suggestions / empty', 'string[] / ReactNode', '空白会话中的示例问题和引导。切换独立会话时更新 React key。'],

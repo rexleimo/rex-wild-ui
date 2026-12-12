@@ -405,3 +405,6 @@
   .ai-review-progress { border: 1px solid CanvasText; }
   .ai-review-progress > span { forced-color-adjust: none; background: Highlight; }
 }
+
+.ai-session-title { display:flex; gap:.5rem; flex-wrap:wrap; justify-content:space-between; align-items:center; padding:.65rem .85rem 0; font-size:.83rem; overflow-wrap:anywhere; }
+.ai-session-title small { color:var(--rw-muted); }

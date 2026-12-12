@@ -126,6 +126,8 @@ export const catalog = [
     api: [
       ['Form.Field', 'name / label / required / hint', '将渲染函数收到的属性展开到输入控件，自动关联标签、提示和错误。可单独导入 FormField。'],
       ['readOnly / density', 'boolean / compact | comfortable', '在字段上设置只读展示和紧凑尺寸。'],
+      ['useFormList', 'initial → items / add / remove', '用 item.id 生成 React key 和字段名。删除前面的行会保留其余输入。条件字段卸载后不再参与表单校验。'],
+      ['Upload', 'upload / validate / onChange / defaultFile', '支持单文件选择、拖放、进度、预览和重试。upload(file, { signal, report }) 通过 report 上报 0 到 100 的进度。'],
       ['Form.Section', 'title / children', '用分隔线和小标题组织字段。也可单独导入 FormSection。'],
       ['validate', '(data: FormData) => FormErrors', '按字段名返回错误消息，覆盖原生约束的提示。requiredMessage 可定制必填提示。'],
       ['onSubmit', '(data: FormData) => void | FormErrors | Promise', '校验通过后提交。返回字段错误或抛出错误时保留输入。'],
@@ -213,6 +215,9 @@ export const catalog = [
       ['columnWidths / onColumnWidthsChange', 'ReadonlyMap<string, number> / callback', '可用列 ID 控制宽度。省略时由表格管理，隐藏再显示仍保留宽度。'],
       ['columnOrder / onColumnOrderChange', 'readonly string[] / callback', '表格和面板共用可移动列的 ID 顺序，含隐藏列。传入回调启用拖动。固定列保持原位。'],
       ['useDataTableColumns', '(columns, storageKey?)', '将 tableProps、settingsProps 分别传给表格和面板。指定独立键名后用 localStorage 保存列宽、顺序和显隐。省略键名则仅当前页面生效，读写失败时 storageError 为 true。'],
+      ['AdvancedFilter', 'fields / value / onChange', '用 validFilter 校验条件组，再用 matchesFilter 筛选。支持枚举和数值闭区间，可任选 AND 或 OR。'],
+      ['SavedViews', 'storageKey / value / validate / onApply', '将可序列化的筛选、排序、密度和 useDataTableColumns 返回的 snapshot 一起保存。应用时调用 restore 恢复列配置。'],
+      ['tableCsv / downloadCsv', 'rows, columns, layout / csv, filename', '传入要导出的行与各列的取值函数，可用 tableProps 指定顺序和显隐。示例见模型服务管理台。'],
       ['DataTableColumnSettings', 'columns / hiddenColumnIds / onHiddenColumnIdsChange', '与表格共享列定义和隐藏集合。onReset 可恢复默认列宽、顺序和显隐，labels 可定制文案。'],
       ['selection.pinned', 'left', '可单独固定勾选列及前面的展开按钮。'],
       ['density', 'comfortable | compact', '默认使用常规行距。紧凑布局的基础行高为 34px，表头为 36px。'],

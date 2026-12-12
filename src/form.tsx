@@ -140,3 +140,17 @@ const FormRoot = forwardRef<HTMLFormElement, FormProps>(function Form({
 });
 
 export const Form = Object.assign(FormRoot, { Field: FormField, Section: FormSection });
+
+/** Stable names keep uncontrolled inputs and validation attached to the same row on removal. */
+export function useFormList<T>(initial: readonly T[] = []) {
+  const next = useRef(initial.length);
+  const [items, setItems] = useState(() => initial.map((value, id) => ({ id, value })));
+  return {
+    items,
+    add(value: T) {
+      const id = next.current++;
+      setItems(rows => [...rows, { id, value }]);
+    },
+    remove(id: number) { setItems(rows => rows.filter(row => row.id !== id)); },
+  };
+}

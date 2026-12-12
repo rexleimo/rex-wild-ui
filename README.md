@@ -98,6 +98,10 @@ Cloudflare Workers 的 Build command 使用 `pnpm run build:demo`；pnpm 版本�
 
 点击回复中的「打开画布」，编辑后逐段采纳或驳回差异，再确认保存。保存会生成检查点，可通过「回退到此点」恢复旧版本。草稿和版本只保留在当前工作台内，刷新或离开工作台前请复制所需内容。接入应用时，给 `AIChat` 或 `CodeBlock` 传入 `onOpenCode={({ code, language }) => …}` 即可连接自有编辑器。
 
+在代码助手的「会话历史」中可新建会话、搜索消息或标题、重命名和删除。切换时保留输入草稿和回答版本，停止当前生成。会话只保存在当前工作台内存中，代码画布由整个工作台共享。业务接入可用 `ConversationHistory` 管理列表，按会话 ID 设置 `AIChat` 的 `key`，用 `initialSession` 和 `onSessionChange` 读写各自的 `ChatSession`。会话包含输入和附件原文，请按业务权限和保留策略管理。
+
+通过快捷指令 `/json`、`/md`、`/code` 生成 `Artifact`。展开后可查看格式化结果或原文，下载始终使用原文。点「预计 Token」可查看历史、当前输入、引用和附件的占用，取消「携带历史」后只发送当前问题。代码助手的示例容量为 4096，管理台模型对话为 8192。默认按每四个 ASCII 字符或一个非 ASCII 字符约一个 Token 估算。可传入 `countTokens`，服务端仍需按实际模型校验请求和输出预算。
+
 ### 文档审阅
 
 运行 `pnpm dev` 或构建后运行 `pnpm run preview --host 127.0.0.1`。未配置云端密钥时，审阅默认使用 `127.0.0.1:18089` 的 Qwen4 服务。也可在 `.env.local` 或服务进程设置 `WORKBENCH_REVIEW_PROVIDER=qwen4` 显式使用本地模型，模型 ID 通过 `WORKBENCH_REVIEW_QWEN_MODEL` 覆盖。
@@ -114,6 +118,12 @@ Cloudflare Workers 的 Build command 使用 `pnpm run build:demo`；pnpm 版本�
 
 在 `#/patterns/model-admin/pagination` 试用万条分页示例。表格容器宽度不超过 640 像素时自动切换为卡片，勾选、排序和分页由管理台保留。普通分页可手动开启「窄屏卡片」。虚拟滚动使用原生表格测量行高，小屏仍可横向滚动。组件接入示例见 [生产接入指南](docs/production-foundations.md)。
 
+高级筛选支持枚举和数值范围，范围包含边界。组内可选全部满足或任一满足，结果与搜索、状态和部署时间取交集。点击「应用条件」后可在「保存视图」中命名保存。刷新后点「应用」可恢复筛选、排序、密度、列宽、顺序和显隐。日期按保存时的实际起止时间恢复。视图保存在当前浏览器，接入时请按账号和数据集区分 `storageKey`。
+
+「导出 CSV」提供当前页、跨页选中行和全部筛选结果。虚拟滚动没有分页，只提供后两种。导出遵循可见数据列和列顺序，排除操作列。接入时为 `tableCsv(rows, columns, tableProps)` 提供明确的列取值函数，再调用 `downloadCsv(csv, filename)`。服务端分页时需先请求授权范围内的完整结果。
+
 在管理台点击「模拟空数据」「模拟加载失败」「模拟无权限」，或搜索不存在的名称，可检查四种状态及恢复动作。无权限仅演示界面，真实访问控制由服务端负责。
+
+「新增模型」和「编辑模型」支持动态增删参数、重复名称校验和按运行状态显示重试次数。`useFormList` 返回稳定的行 ID，适合用于字段名和 React key。`Upload` 支持单文件拖放、预览、取消、进度和重试。演示只在本页模拟上传，勾选「模拟下次上传失败」后添加文件即可体验重试。实际上传需自行实现 `upload(file, { signal, report })`，使用 `report(0…100)` 上报进度并响应中止信号，在服务端校验文件。
 
 Use `DataTable` with typed columns, `getRowId`, and the current page of rows. Sorting and selection are controlled; page-level selection preserves IDs from other pages. Use `BulkActions` for localized selection counts, an optional clear callback, and app-owned mutations. See the model service admin demo in the local docs and [business patterns](docs/business-patterns.md) for the behavior contract.

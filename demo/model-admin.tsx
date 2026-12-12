@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Badge, BulkActions, Button, DataTable, DataTableColumnSettings, DateRangePicker, DescriptionList, Drawer, FilterBar, Pagination, Segmented, Skeleton, Switch, TextField, Theme, useDataTableColumns } from '../src';
+import { ModelTools, filters, noFilters } from './model-tools';
+import { matchesFilter, Badge, BulkActions, Button, DataTable, DataTableColumnSettings, DateRangePicker, DescriptionList, Drawer, FilterBar, Pagination, Segmented, Skeleton, Switch, TextField, Theme, useDataTableColumns } from '../src';
 import type { DataTableColumn, DataTableSort, DateRangeValue, FilterBarLabels, FilterChipItem } from '../src';
 import { localMinute } from '../src/date-range';
 import { useCompactTable } from '../src/data-table-responsive';
@@ -46,7 +47,7 @@ const fixtures = [
   latency: 110 + (index * 73) % 420,
   requests: 12400 + (index * 8191) % 89000,
 }));
-type Model = (typeof fixtures)[number] & LimitState & { updated: string };
+export type Model = (typeof fixtures)[number] & ModelSettings & LimitState & { updated: string };
 function createModels(large: boolean): Model[] {
   const now = Date.now();
   const samples = fixtures.map((row, i) => ({
@@ -123,7 +124,8 @@ export function ModelAdmin({ virtual = false, large = false }: { virtual?: boole
   const ready = view === 'ready';
   const loading = view === 'loading';
   const [status, setStatus] = useState('all');
-  const { tableProps, settingsProps, storageError } = useDataTableColumns(columns, 'wild-ui:model-admin:columns');
+  const [advanced, setAdvanced] = useState(noFilters);
+  const { tableProps, settingsProps, storageError, snapshot, restore } = useDataTableColumns(columns, 'wild-ui:model-admin:columns');
   const hiddenColumns = settingsProps.hiddenColumnIds;
   const [compact, setCompact] = useState(true);
   const [expandedRowKeys, setExpandedRowKeys] = useState<string[]>([]);
@@ -143,7 +145,7 @@ export function ModelAdmin({ virtual = false, large = false }: { virtual?: boole
   useLayoutEffect(() => {
     savedTop.current = 0;
     if (tableRegion.current) tableRegion.current.scrollTop = 0;
-  }, [page, pageSize, query, status, sort, deployment]);
+  }, [page, pageSize, query, status, sort, deployment, advanced]);
   useLayoutEffect(() => {
     const viewport = tableRegion.current;
     if (!viewport) return;
@@ -167,8 +169,8 @@ export function ModelAdmin({ virtual = false, large = false }: { virtual?: boole
   }, [searchTerm]);
   const matchesDeployment = useCallback((model: Model) =>
     !deployment || (model.updated >= deployment.start && model.updated <= deployment.end), [deployment]);
-  const searched = useMemo(() => models.filter(row => matchesQuery(row) && matchesDeployment(row)),
-    [models, matchesQuery, matchesDeployment]);
+  const searched = useMemo(() => models.filter(row => matchesQuery(row) && matchesDeployment(row) && matchesFilter(row, filters, advanced)),
+    [models, matchesQuery, matchesDeployment, advanced]);
   const matchesStatus = useCallback((model: ModelSettings) =>
     status === 'all' || model.online === (status === 'online'), [status]);
   const visible = useMemo(() => searched.filter(matchesStatus).sort((a, b) =>
@@ -214,6 +216,7 @@ export function ModelAdmin({ virtual = false, large = false }: { virtual?: boole
     setQuery('');
     setStatus('all');
     setDeployment(null);
+    setAdvanced(noFilters);
     setPage(1);
   }
   function saveModel(settings: ModelSettings) {
@@ -228,7 +231,7 @@ export function ModelAdmin({ virtual = false, large = false }: { virtual?: boole
       next.delete(saved.id);
       return next;
     });
-    const reset = !matchesQuery(saved) || !matchesStatus(saved) || !matchesDeployment(saved);
+    const reset = !matchesQuery(saved) || !matchesStatus(saved) || !matchesDeployment(saved) || !matchesFilter(saved, filters, advanced);
     if (reset) clearFilters();
     reveal.current = saved.id;
     setNotice(`已${target ? '更新' : '新增'}模型「${saved.name}」${reset ? '，已清除筛选以显示该模型' : ''}。`);
@@ -246,6 +249,9 @@ export function ModelAdmin({ virtual = false, large = false }: { virtual?: boole
     activeFilters.push({ key: 'query', label: '搜索', valueLabel: searchTerm, onRemove: () => updateQuery('') });
   }
   const statusFilter = statusFilters.find(option => option.value === status && option.value !== 'all');
+  if (advanced.rules.length) activeFilters.push({ key: 'advanced', label: '高级筛选',
+    valueLabel: (advanced.match === 'all' ? '全部满足' : '任一满足') + ' · ' + advanced.rules.length,
+    onRemove: () => { setAdvanced(noFilters); setPage(1); } });
   if (statusFilter) {
     activeFilters.push({ key: 'status', label: '状态', valueLabel: statusFilter.label, onRemove: () => updateStatus('all') });
   }
@@ -313,6 +319,14 @@ export function ModelAdmin({ virtual = false, large = false }: { virtual?: boole
         </div>
       </header>
       {!denied && <ModelOverview matches={searched} visible={visible} status={status} onStatus={updateStatus} view={view}/>}
+      {ready && <ModelTools current={{ query, status, deployment, advanced, sort, compact, layout: snapshot }}
+        changeFilter={next => { setAdvanced(next); setPage(1); }}
+        apply={next => {
+          setQuery(next.query); setStatus(next.status); setDeployment(next.deployment); setAdvanced(next.advanced);
+          setSort(next.sort); setCompact(next.compact); setPage(1);
+          restore(next.layout);
+        }} columns={columns} page={virtual ? undefined : rows} visible={visible}
+        selected={selected.size ? models.filter(m => selected.has(m.id)) : []}/>}
       <FilterBar className="model-admin-filters" aria-label="模型筛选" filters={activeFilters}
         labels={filterLabels} onClear={clearFilters} actions={<>
           <Switch label="紧凑视图" checked={compact} onChange={event => setCompact(event.currentTarget.checked)} />
@@ -436,6 +450,9 @@ export function ModelAdmin({ virtual = false, large = false }: { virtual?: boole
             { label: '部署区域', value: target.region },
             { label: '版本', value: target.version },
             { label: '并发上限', value: target.concurrency },
+            ...(target.online && target.retries !== undefined ? [{ label: '失败重试次数', value: target.retries }] : []),
+            ...(target.parameters?.length ? [{ label: '自定义参数', value: target.parameters.map(p => p.key + ' = ' + p.value).join('\n'), fullWidth: true }] : []),
+            ...(target.config ? [{ label: '服务附件', value: target.config.name }] : []),
             { label: 'P95 延迟', value: target.online && target.requests ? target.latency + ' ms' : null },
             { label: '最近部署', value: target.updated.replace('T', ' ') + ' · 北京时间', fullWidth: true },
             { label: 'API Key', value: 'demo-only-' + target.id + '-example', sensitive: true, copyable: true, fullWidth: true },
