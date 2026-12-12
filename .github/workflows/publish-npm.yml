@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 2e6f0b34b1c316298bd530ea50dcf46d190b7e8c
+          ref: 03db669d9c0ba7be6233eb93dc8aa0bb670151cf
           persist-credentials: false
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -32,16 +32,16 @@ jobs:
         id: pack
         shell: bash
         run: |
-          node -e 'const p = require("./package.json"); if (p.name !== "wild-ui" || p.version !== "0.2.0-rc.0") process.exit(1)'
+          node -e 'const p = require("./package.json"); if (p.name !== "wild-ui" || p.version !== "0.2.0-rc.1") process.exit(1)'
           mkdir -p "${{ runner.temp }}/wild-ui-release"
           pnpm pack --pack-destination "${{ runner.temp }}/wild-ui-release"
           cd "${{ runner.temp }}/wild-ui-release"
-          checksum=$(sha256sum wild-ui-0.2.0-rc.0.tgz | cut -d' ' -f1)
+          checksum=$(sha256sum wild-ui-0.2.0-rc.1.tgz | cut -d' ' -f1)
           echo "checksum=$checksum" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: wild-ui-npm-candidate
-          path: ${{ runner.temp }}/wild-ui-release/wild-ui-0.2.0-rc.0.tgz
+          path: ${{ runner.temp }}/wild-ui-release/wild-ui-0.2.0-rc.1.tgz
           if-no-files-found: error
           retention-days: 7
 
@@ -65,10 +65,10 @@ jobs:
           EXPECTED_SHA: ${{ needs.build.outputs.checksum }}
         run: |
           [[ "$EXPECTED_SHA" =~ ^[a-f0-9]{64}$ ]]
-          echo "$EXPECTED_SHA  wild-ui-0.2.0-rc.0.tgz" | sha256sum --check
-          status=$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://registry.npmjs.org/wild-ui/0.2.0-rc.0)
+          echo "$EXPECTED_SHA  wild-ui-0.2.0-rc.1.tgz" | sha256sum --check
+          status=$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://registry.npmjs.org/wild-ui/0.2.0-rc.1)
           test "$status" = 404
-          npm publish ./wild-ui-0.2.0-rc.0.tgz --tag next --ignore-scripts --registry https://registry.npmjs.org
+          npm publish ./wild-ui-0.2.0-rc.1.tgz --tag next --ignore-scripts --registry https://registry.npmjs.org
       - name: Verify registry tags and bytes
         shell: bash
         env:
@@ -84,8 +84,8 @@ jobs:
                 return r;
               };
               const tags = await (await get("/-/package/wild-ui/dist-tags")).json();
-              if (tags.next !== "0.2.0-rc.0" || tags.latest !== "0.1.0") throw Error(JSON.stringify(tags));
-              const bytes = await (await get("/wild-ui/-/wild-ui-0.2.0-rc.0.tgz")).arrayBuffer();
+              if (tags.next !== "0.2.0-rc.1" || tags.latest !== "0.1.0") throw Error(JSON.stringify(tags));
+              const bytes = await (await get("/wild-ui/-/wild-ui-0.2.0-rc.1.tgz")).arrayBuffer();
               const sha = createHash("sha256").update(Buffer.from(bytes)).digest("hex");
               if (sha !== process.env.EXPECTED_SHA) throw Error("Registry tarball integrity mismatch");
               console.log("Verified tags and registry tarball:", tags);
